@@ -1,0 +1,54 @@
+# A PR whose latest owner review approves it, with green CI and no conflicts, is merged, and missing any of those it is not
+bot: ratchet-bot
+owner: owner
+trusted: [friend]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: pending
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    ci: success
+    mergeable: unknown
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 4
+    author: ratchet-bot
+    base: main
+    head: d
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        at: 2026-01-01T10:00:00Z
+      - author: owner
+        state: CHANGES_REQUESTED
+        at: 2026-01-01T11:00:00Z
+  - number: 5
+    author: ratchet-bot
+    base: main
+    head: e
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: friend
+        state: APPROVED

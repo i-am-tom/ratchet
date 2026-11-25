@@ -185,6 +185,9 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if why := s.outstanding(p); len(why) > 0 {
 		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", ")}
 	}
+	if p.Draft && p.CI == "success" {
+		return Decision{Action: "mark ready"}
+	}
 	return skip("awaiting review")
 }
 

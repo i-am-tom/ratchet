@@ -1,0 +1,41 @@
+# A green draft is marked ready, unlike a pending draft, a running one, one needing a worker or one in a busy stack
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+  - number: 2
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: b
+    ci: pending
+    mergeable: yes
+  - number: 3
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: c
+    ci: success
+    mergeable: yes
+  - number: 4
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: d
+    ci: success
+    mergeable: no
+  - number: 5
+    author: ratchet-bot
+    draft: true
+    base: d
+    head: e
+    ci: success
+    mergeable: yes
+running:
+  prs: [3]

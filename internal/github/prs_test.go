@@ -14,7 +14,7 @@ func at(day, hour int) time.Time {
 }
 
 func TestSnapshotPRs(t *testing.T) {
-	s, bodies := snapshot(t, "issues_none.json", "prs_1.json", "prs_2.json")
+	s, bodies := snapshot(t, "issues_none.json", "prs_1.json", "prs_2.json", "merged_none.json")
 
 	want := []decide.PR{
 		{

@@ -1,0 +1,20 @@
+# Once the next layer is retargeted, the merged bottom layer's branch is deleted; merged branches that aren't ours are left alone
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: pending
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+merged:
+  - number: 1
+    author: ratchet-bot
+    head: a
+  - number: 9
+    author: owner
+    head: feature

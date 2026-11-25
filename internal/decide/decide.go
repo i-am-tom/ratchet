@@ -13,6 +13,7 @@ type Snapshot struct {
 	Trusted []string `yaml:"trusted"`
 	Issues  []Issue  `yaml:"issues"`
 	PRs     []PR     `yaml:"prs"`
+	Merged  []PR     `yaml:"merged"`
 }
 
 type Issue struct {
@@ -106,6 +107,17 @@ func Decide(s Snapshot, r Running) []Decision {
 	for k, p := range s.PRs {
 		d := prs[k]
 		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
+		ds = append(ds, d)
+	}
+	for _, p := range s.Merged {
+		if p.Author != s.Bot {
+			continue
+		}
+		d := Decision{Action: "delete branch", Detail: p.Head}
+		if k := s.above(p); k >= 0 {
+			d = skip(fmt.Sprintf("waiting for #%d to retarget", s.PRs[k].Number))
+		}
+		d.Kind, d.Number = "pr", p.Number
 		ds = append(ds, d)
 	}
 	return ds
@@ -248,7 +260,9 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		switch b := s.below(p); {
 		case b >= 0:
 			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
-		case s.above(p):
+		case s.mergedInto(p):
+			return skip("waiting for retarget")
+		case s.above(p) >= 0:
 			return Decision{Action: "merge stacked"}
 		}
 		return Decision{Action: "merge"}
@@ -320,9 +334,18 @@ func (s Snapshot) below(p PR) int {
 	return -1
 }
 
-func (s Snapshot) above(p PR) bool {
-	for _, q := range s.PRs {
+func (s Snapshot) above(p PR) int {
+	for k, q := range s.PRs {
 		if q.Base == p.Head {
+			return k
+		}
+	}
+	return -1
+}
+
+func (s Snapshot) mergedInto(p PR) bool {
+	for _, q := range s.Merged {
+		if q.Head == p.Base {
 			return true
 		}
 	}

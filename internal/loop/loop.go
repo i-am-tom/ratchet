@@ -17,6 +17,7 @@ type Adapter interface {
 	Merge(ctx context.Context, pr int, sha string) error
 	MergeStacked(ctx context.Context, pr int, sha string) error
 	CloseParent(ctx context.Context, issue int, summary string) error
+	DeleteBranch(ctx context.Context, branch string) error
 }
 
 type Spawner interface {
@@ -65,6 +66,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.MergeStacked(ctx, d.Number, sha(snap, d.Number))
 	case d.Action == "close parent":
 		return a.CloseParent(ctx, d.Number, d.Detail)
+	case d.Action == "delete branch":
+		return a.DeleteBranch(ctx, d.Detail)
 	}
 	return fmt.Errorf("unknown action %q", d.Action)
 }

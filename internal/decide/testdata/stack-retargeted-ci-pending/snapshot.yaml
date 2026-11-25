@@ -1,0 +1,22 @@
+# A reviewed, retargeted layer isn't merged while its re-run CI is pending
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: pending
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 3
+    author: ratchet-bot
+    base: b
+    head: c
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED

@@ -1,0 +1,17 @@
+# A merged bottom layer's branch is kept, and the reviewed next layer waits, until GitHub retargets that layer
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+merged:
+  - number: 1
+    author: ratchet-bot
+    head: a

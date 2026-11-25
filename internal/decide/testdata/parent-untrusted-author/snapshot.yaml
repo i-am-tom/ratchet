@@ -1,0 +1,9 @@
+# A parent by an untrusted author never spawns a stack worker
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: stranger
+    sub_issues:
+      - number: 2
+        state: open

@@ -130,7 +130,10 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
-	var all, open, todo, unsigned []string
+	var all, open, todo, unsigned, busy []string
+	if slices.Contains(r.Issues, i.Number) {
+		busy = append(busy, fmt.Sprintf("#%d", i.Number))
+	}
 	for _, sub := range i.SubIssues {
 		n := fmt.Sprintf("#%d", sub.Number)
 		all = append(all, n)
@@ -140,6 +143,11 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 		open = append(open, n)
 		switch si := s.find(sub.Number); {
 		case len(si.PRs) > 0:
+			for _, p := range si.PRs {
+				if slices.Contains(r.PRs, p) {
+					busy = append(busy, fmt.Sprintf("#%d", p))
+				}
+			}
 		case s.awaitingSignOff(si):
 			unsigned = append(unsigned, n)
 		default:
@@ -155,6 +163,8 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
 	case slices.Contains(r.Stacks, i.Number):
 		return skip("stack worker running")
+	case len(busy) > 0:
+		return skip("worker running on " + strings.Join(busy, ", "))
 	case len(todo) == 0 && len(unsigned) == 0:
 		return skip("sub-issues in review")
 	case len(todo) == 0:

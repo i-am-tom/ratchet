@@ -1,0 +1,156 @@
+package loop
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/i-am-tom/ratchet/internal/decide"
+)
+
+type fake struct {
+	snap    decide.Snapshot
+	snapErr error
+	running decide.Running
+	fail    map[string]error
+	calls   []string
+}
+
+func (f *fake) record(call string) error {
+	f.calls = append(f.calls, call)
+	return f.fail[call]
+}
+
+func (f *fake) Snapshot(context.Context) (decide.Snapshot, error) { return f.snap, f.snapErr }
+
+func (f *fake) MarkReady(_ context.Context, pr int) error {
+	return f.record(fmt.Sprintf("mark ready #%d", pr))
+}
+
+func (f *fake) Merge(_ context.Context, pr int, sha string) error {
+	return f.record(fmt.Sprintf("merge #%d %s", pr, sha))
+}
+
+func (f *fake) MergeStacked(_ context.Context, pr int, sha string) error {
+	return f.record(fmt.Sprintf("merge stacked #%d %s", pr, sha))
+}
+
+func (f *fake) CloseParent(_ context.Context, issue int, summary string) error {
+	return f.record(fmt.Sprintf("close parent #%d %s", issue, summary))
+}
+
+func (f *fake) Running() decide.Running { return f.running }
+
+func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
+	return f.record(fmt.Sprintf("%s #%d", d.Action, d.Number))
+}
+
+var snap = decide.Snapshot{PRs: []decide.PR{{Number: 7, SHA: "aaa"}, {Number: 8, SHA: "bbb"}}}
+
+var decisions = []decide.Decision{
+	{Kind: "issue", Number: 1, Action: "spawn issue worker", LastComment: 11},
+	{Kind: "issue", Number: 2, Action: "spawn stack worker", Detail: "#3, #4"},
+	{Kind: "issue", Number: 5, Action: "close parent", Detail: "#3, #4"},
+	{Kind: "issue", Number: 6, Action: "skip", Detail: "awaiting sign-off", LastComment: 66},
+	{Kind: "pr", Number: 7, Action: "merge"},
+	{Kind: "pr", Number: 8, Action: "merge stacked"},
+	{Kind: "pr", Number: 9, Action: "mark ready"},
+	{Kind: "pr", Number: 10, Action: "spawn PR worker", Detail: "CI failed"},
+}
+
+func TestPerformActsOnEveryDecision(t *testing.T) {
+	f := &fake{}
+	var out bytes.Buffer
+	if err := perform(context.Background(), f, f, snap, decisions, &out); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"spawn issue worker #1",
+		"spawn stack worker #2",
+		"close parent #5 #3, #4",
+		"merge #7 aaa",
+		"merge stacked #8 bbb",
+		"mark ready #9",
+		"spawn PR worker #10",
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
+	}
+	table := `KIND   NUMBER  SEEN  DECISION                    RESULT
+issue  #1      11    spawn issue worker          done
+issue  #2      -     spawn stack worker: #3, #4  done
+issue  #5      -     close parent: #3, #4        done
+issue  #6      66    skip: awaiting sign-off     -
+pr     #7      -     merge                       done
+pr     #8      -     merge stacked               done
+pr     #9      -     mark ready                  done
+pr     #10     -     spawn PR worker: CI failed  done
+`
+	if out.String() != table {
+		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestPerformReportsFailuresAndCarriesOn(t *testing.T) {
+	boom := errors.New("boom")
+	f := &fake{fail: map[string]error{"merge #7 aaa": boom}}
+	ds := []decide.Decision{
+		{Kind: "pr", Number: 7, Action: "merge"},
+		{Kind: "pr", Number: 9, Action: "mark ready"},
+		{Kind: "pr", Number: 12, Action: "rebase"},
+	}
+	var out bytes.Buffer
+	err := perform(context.Background(), f, f, snap, ds, &out)
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want boom", err)
+	}
+	if !strings.Contains(err.Error(), `unknown action "rebase"`) {
+		t.Errorf("err = %v, want unknown action", err)
+	}
+	if want := []string{"merge #7 aaa", "mark ready #9"}; !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
+	}
+	table := `KIND  NUMBER  SEEN  DECISION    RESULT
+pr    #7      -     merge       error: boom
+pr    #9      -     mark ready  done
+pr    #12     -     rebase      error: unknown action "rebase"
+`
+	if out.String() != table {
+		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestIterateDecidesFromSnapshot(t *testing.T) {
+	f := &fake{snap: decide.Snapshot{
+		Issues: []decide.Issue{{Number: 1}},
+		PRs:    []decide.PR{{Number: 2}},
+	}}
+	var out bytes.Buffer
+	if err := Iterate(context.Background(), f, f, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("calls = %q, want none", f.calls)
+	}
+	for _, row := range []string{"issue  #1", "pr     #2"} {
+		if !strings.Contains(out.String(), row) {
+			t.Errorf("table missing %q:\n%s", row, out.String())
+		}
+	}
+}
+
+func TestIterateStopsOnSnapshotError(t *testing.T) {
+	boom := errors.New("boom")
+	f := &fake{snapErr: boom}
+	var out bytes.Buffer
+	if err := Iterate(context.Background(), f, f, &out); !errors.Is(err, boom) {
+		t.Errorf("err = %v, want boom", err)
+	}
+	if out.Len() != 0 || len(f.calls) != 0 {
+		t.Errorf("out = %q, calls = %q, want nothing", out.String(), f.calls)
+	}
+}

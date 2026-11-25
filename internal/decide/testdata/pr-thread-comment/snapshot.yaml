@@ -1,0 +1,32 @@
+# A trusted comment ending an unresolved review thread spawns a PR worker, one in a resolved thread does not
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    comments:
+      - id: 10
+        author: ratchet-bot
+        at: 2026-01-01T12:00:00Z
+    threads:
+      - resolved: false
+        comments:
+          - id: 11
+            author: owner
+            at: 2026-01-01T10:00:00Z
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    threads:
+      - resolved: true
+        comments:
+          - id: 20
+            author: owner
+            at: 2026-01-01T10:00:00Z

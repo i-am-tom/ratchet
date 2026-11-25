@@ -1,0 +1,10 @@
+# A PR with nothing outstanding awaits review
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: owner
+    base: main
+    head: a
+    ci: pending
+    mergeable: unknown

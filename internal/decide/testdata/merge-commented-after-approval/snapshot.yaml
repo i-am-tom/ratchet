@@ -1,0 +1,37 @@
+# An owner comment after approving falls back to the PR worker, and is not merged even once the bot has answered
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        at: 2026-01-01T10:00:00Z
+    threads:
+      - resolved: false
+        comments:
+          - id: 10
+            author: owner
+            at: 2026-01-01T11:00:00Z
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        at: 2026-01-01T10:00:00Z
+    comments:
+      - id: 20
+        author: owner
+        at: 2026-01-01T11:00:00Z
+      - id: 21
+        author: ratchet-bot
+        at: 2026-01-01T12:00:00Z

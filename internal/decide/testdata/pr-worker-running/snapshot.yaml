@@ -1,0 +1,12 @@
+# A PR with a worker running is skipped even when work is outstanding
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+    mergeable: no
+running:
+  prs: [1]

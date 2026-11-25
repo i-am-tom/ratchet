@@ -1,6 +1,0 @@
-repo: a/b
-token_env: RATCHET_GITHUB_TOKEN
-worker:
-  command: [claude]
-  max_parallel: 2
-backoff: [30s, 2m]

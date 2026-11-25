@@ -1,4 +1,4 @@
 repo: a/b
-token_env: RATCHET_UNSET_TOKEN
 worker:
   command: [claude]
+  max_parallel: 2

@@ -8,7 +8,7 @@ issues:
       - number: 2
         state: open
   - number: 2
-    author: owner
+    author: ratchet-bot
     comments:
       - id: 20
         author: owner

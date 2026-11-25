@@ -59,9 +59,9 @@ every open PR afresh. It ends by reporting a table with one row per open issue
 and PR, the ID of the last comment it saw on it, and what was decided for it
 (worker spawned, waiting on review, waiting on an answer, blocked, merged…),
 so nothing can drop out unnoticed. The table is built from the full list of
-open issues and PRs; never filter or collapse rows to keep it short. A worker's prompt includes that comment ID:
-the worker addresses comments up to and including it, and anything newer is
-picked up by the next iteration.
+open issues and PRs; never filter or collapse rows to keep it short. A
+worker's prompt includes that comment ID: the worker addresses comments up to
+and including it, and anything newer is picked up by the next iteration.
 
 ### 1. Issues
 
@@ -71,14 +71,16 @@ List every open issue in the repository. For each one:
    issue (`Closes #N`, `Fixes #N`, `Resolves #N`) or that appears in the
    issue's linked/development section. If one exists, skip the issue; phase 2
    will take care of the PR, including comments on the issue.
-2. If the issue was opened by `intern-beef` and the owner hasn't reacted to
-   it with 👍, skip it: it is awaiting sign-off.
+2. If the issue is blocked by an open issue (GitHub issue dependencies),
+   skip it.
 3. If the issue has open sub-issues, it closes through them; never give it
    its own PR. Unless a **stack worker** is already running for it, spawn one
    (see [Stack worker](#stack-worker)) to implement every signed-off sub-issue
-   that has no PR yet. Sub-issues are never picked up one at a time.
-4. If the issue is blocked by an open issue (GitHub issue dependencies),
-   skip it.
+   that has no PR yet. The parent's own sign-off doesn't matter, only its
+   sub-issues'. Sub-issues are never picked up one at a time.
+4. If the issue was opened by `intern-beef` and the owner hasn't reacted to
+   it with 👍, it is awaiting sign-off: don't implement it, but its comments
+   are still answered (see the discussion worker below).
 5. If the issue is waiting on an answer (its last comment is agent-authored
    and asks questions), skip it.
 6. Otherwise, spawn one **issue worker** (see [Workers](#workers)) for the

@@ -1,0 +1,13 @@
+# A parent whose stack worker is running is skipped
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+  - number: 2
+    author: owner
+running:
+  stacks: [1]

@@ -3,6 +3,7 @@ package decide
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -101,9 +102,13 @@ func Decide(s Snapshot, r Running) []Decision {
 }
 
 func issue(s Snapshot, r Running, i Issue) Decision {
+	if p := s.parentOf(i.Number); p != 0 {
+		return skip(fmt.Sprintf("part of #%d", p))
+	}
+	if len(i.SubIssues) > 0 {
+		return parent(s, r, i)
+	}
 	switch {
-	case len(i.SubIssues) > 0:
-		return skip("no rule")
 	case len(i.PRs) > 0:
 		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
 	case !s.trusted(i.Author) && i.Author != s.Bot:
@@ -122,6 +127,52 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
 	return i.Author == s.Bot && !i.OwnerThumbsUp
+}
+
+func parent(s Snapshot, r Running, i Issue) Decision {
+	var all, open, todo []string
+	for _, sub := range i.SubIssues {
+		n := fmt.Sprintf("#%d", sub.Number)
+		all = append(all, n)
+		if sub.State != "open" {
+			continue
+		}
+		open = append(open, n)
+		if !s.hasPR(sub.Number) {
+			todo = append(todo, n)
+		}
+	}
+	switch {
+	case !s.trusted(i.Author) && i.Author != s.Bot:
+		return skip("untrusted author")
+	case len(open) == 0:
+		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
+	case slices.Contains(r.Stacks, i.Number):
+		return skip("stack worker running")
+	case len(todo) == 0:
+		return skip("sub-issues in review")
+	}
+	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
+}
+
+func (s Snapshot) parentOf(n int) int {
+	for _, i := range s.Issues {
+		for _, sub := range i.SubIssues {
+			if sub.Number == n {
+				return i.Number
+			}
+		}
+	}
+	return 0
+}
+
+func (s Snapshot) hasPR(n int) bool {
+	for _, i := range s.Issues {
+		if i.Number == n {
+			return len(i.PRs) > 0
+		}
+	}
+	return false
 }
 
 func skip(reason string) Decision {

@@ -1,0 +1,28 @@
+# The reviewed bottom layer of a stack is merged as a stack, reviewed upper layers wait for the layer below
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 3
+    author: ratchet-bot
+    base: b
+    head: c
+    ci: success
+    mergeable: yes

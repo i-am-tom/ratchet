@@ -188,6 +188,15 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if p.Draft && p.CI == "success" {
 		return Decision{Action: "mark ready"}
 	}
+	if s.reviewed(p) {
+		switch b := s.below(p); {
+		case b >= 0:
+			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
+		case s.above(p):
+			return Decision{Action: "merge stacked"}
+		}
+		return Decision{Action: "merge"}
+	}
 	return skip("awaiting review")
 }
 
@@ -219,7 +228,7 @@ func (s Snapshot) stacks(ds []Decision) {
 	busy := map[int]int{}
 	for k := range s.PRs {
 		roots[k] = k
-		for j := s.below(k); j >= 0 && depths[k] < len(s.PRs); j = s.below(j) {
+		for j := s.below(s.PRs[k]); j >= 0 && depths[k] < len(s.PRs); j = s.below(s.PRs[j]) {
 			roots[k], depths[k] = j, depths[k]+1
 		}
 		if ds[k].Action != "spawn PR worker" && ds[k].Detail != "worker running" {
@@ -243,13 +252,37 @@ func rank(d Decision, depth int) int {
 	return depth + 1<<30
 }
 
-func (s Snapshot) below(k int) int {
-	for j, p := range s.PRs {
-		if p.Head == s.PRs[k].Base {
+func (s Snapshot) below(p PR) int {
+	for j, q := range s.PRs {
+		if q.Head == p.Base {
 			return j
 		}
 	}
 	return -1
+}
+
+func (s Snapshot) above(p PR) bool {
+	for _, q := range s.PRs {
+		if q.Base == p.Head {
+			return true
+		}
+	}
+	return false
+}
+
+func (s Snapshot) reviewed(p PR) bool {
+	approved, at := false, time.Time{}
+	for _, v := range p.Reviews {
+		if v.Author == s.Owner && !v.At.Before(at) {
+			approved, at = v.State == "APPROVED", v.At
+		}
+	}
+	for _, c := range p.comments() {
+		if c.Author == s.Owner && c.At.After(at) {
+			return false
+		}
+	}
+	return approved && p.CI == "success" && p.Mergeable == "yes"
 }
 
 func skip(reason string) Decision {
@@ -271,9 +304,13 @@ func (s Snapshot) last(cs []Comment) Comment {
 }
 
 func (s Snapshot) lastPR(p PR) Comment {
+	return s.last(p.comments())
+}
+
+func (p PR) comments() []Comment {
 	cs := slices.Clone(p.Comments)
 	for _, t := range p.Threads {
 		cs = append(cs, t.Comments...)
 	}
-	return s.last(cs)
+	return cs
 }

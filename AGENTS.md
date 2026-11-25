@@ -58,7 +58,8 @@ Every decision is made from the current state of the repository, never from
 every open PR afresh. It ends by reporting a table with one row per open issue
 and PR, the ID of the last comment it saw on it, and what was decided for it
 (worker spawned, waiting on review, waiting on an answer, blocked, merged…),
-so nothing can drop out unnoticed. A worker's prompt includes that comment ID:
+so nothing can drop out unnoticed. The table is built from the full list of
+open issues and PRs; never filter or collapse rows to keep it short. A worker's prompt includes that comment ID:
 the worker addresses comments up to and including it, and anything newer is
 picked up by the next iteration.
 

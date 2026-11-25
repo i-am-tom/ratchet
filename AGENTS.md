@@ -83,6 +83,11 @@ List every open issue in the repository. For each one:
 6. Otherwise, spawn one **issue worker** (see [Workers](#workers)) for the
    issue. Run independent workers in parallel, each in its own worktree.
 
+An issue that steps 2–5 skip, or that is a sub-issue no stack worker picks up
+this iteration, still gets a **discussion worker** if its last comment is the
+owner's (see [Discussion worker](#discussion-worker)). Owner comments never
+wait on sign-off.
+
 ### 2. Pull requests
 
 List every open PR in the repository, including the ones phase 1 just opened.
@@ -205,6 +210,13 @@ Workers are short-lived sub-agents spawned by the coordinator. Every worker:
 5. Open a draft PR against the default branch whose body contains
    `Closes #<N>` so the PR is linked to the issue.
 6. Exit.
+
+### Discussion worker
+
+1. Read the issue and its comments up to the last comment ID in its prompt.
+2. Reply to the owner's comments, and edit the issue body to match what was
+   agreed. Open no PR.
+3. Exit.
 
 ### Stack worker
 

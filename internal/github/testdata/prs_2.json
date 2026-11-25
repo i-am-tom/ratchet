@@ -1,0 +1,48 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {"hasNextPage": false, "endCursor": "Y3Vyc29yOjM="},
+        "nodes": [
+          {
+            "number": 12,
+            "author": {"login": "friend"},
+            "isDraft": false,
+            "baseRefName": "main",
+            "headRefName": "feature",
+            "headRefOid": "3333333333333333333333333333333333333333",
+            "mergeable": "UNKNOWN",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "PENDING"}}}]},
+            "reviews": {"nodes": [
+              {"author": {"login": "owner"}, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-03T09:00:00Z"},
+              {"author": {"login": "intern-beef"}, "state": "PENDING", "submittedAt": null}
+            ]},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": [
+              {"isResolved": true, "comments": {"nodes": [
+                {"fullDatabaseId": "3456789200", "author": {"login": "owner"}, "body": "Typo", "createdAt": "2026-11-03T09:00:00Z"},
+                {"fullDatabaseId": "3456789201", "author": {"login": "intern-beef"}, "body": "Fixed", "createdAt": "2026-11-03T10:00:00Z"}
+              ]}},
+              {"isResolved": false, "comments": {"nodes": [
+                {"fullDatabaseId": "3456789202", "author": {"login": "owner"}, "body": "Why?", "createdAt": "2026-11-03T11:00:00Z"}
+              ]}}
+            ]}
+          },
+          {
+            "number": 13,
+            "author": {"login": "intern-beef"},
+            "isDraft": true,
+            "baseRefName": "main",
+            "headRefName": "claude/issue-3-new",
+            "headRefOid": "4444444444444444444444444444444444444444",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": null}}]},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          }
+        ]
+      }
+    }
+  }
+}

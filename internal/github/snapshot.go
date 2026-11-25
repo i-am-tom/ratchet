@@ -67,7 +67,9 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 			s.Issues = append(s.Issues, is)
 		}
 		if !q.Repository.Issues.PageInfo.HasNextPage {
-			return s, nil
+			var err error
+			s.PRs, err = c.prs(ctx)
+			return s, err
 		}
 		vars["cursor"] = githubv4.NewString(q.Repository.Issues.PageInfo.EndCursor)
 	}

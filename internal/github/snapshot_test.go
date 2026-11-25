@@ -25,7 +25,7 @@ func snapshot(t *testing.T, files ...string) (decide.Snapshot, []string) {
 }
 
 func TestSnapshotIssues(t *testing.T) {
-	s, bodies := snapshot(t, "issues_1.json", "issues_2.json")
+	s, bodies := snapshot(t, "issues_1.json", "issues_2.json", "prs_none.json")
 
 	want := decide.Snapshot{
 		Bot:     "intern-beef",

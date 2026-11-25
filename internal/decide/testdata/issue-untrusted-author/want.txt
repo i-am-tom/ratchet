@@ -1,0 +1,4 @@
+issue #1: skip: untrusted author
+issue #3: spawn issue worker
+issue #4: spawn issue worker
+issue #5: spawn issue worker

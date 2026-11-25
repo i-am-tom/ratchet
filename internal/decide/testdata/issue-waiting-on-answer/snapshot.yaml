@@ -1,0 +1,24 @@
+# An issue whose last comment is the bot's waits for an answer, one answered by a human is picked up
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: owner
+        at: 2026-01-01T10:00:00Z
+      - id: 11
+        author: ratchet-bot
+        at: 2026-01-01T11:00:00Z
+  - number: 2
+    author: owner
+    comments:
+      - id: 20
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+      - id: 21
+        author: owner
+        at: 2026-01-01T11:00:00Z
+running:
+  issues: [1]

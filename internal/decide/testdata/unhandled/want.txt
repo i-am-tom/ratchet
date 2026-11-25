@@ -1,0 +1,2 @@
+issue #1: skip: no rule (seen 10)
+pr #2: skip: no rule

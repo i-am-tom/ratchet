@@ -47,10 +47,11 @@ type PR struct {
 }
 
 type Comment struct {
-	ID     int64     `yaml:"id"`
-	Author string    `yaml:"author"`
-	Body   string    `yaml:"body"`
-	At     time.Time `yaml:"at"`
+	ID       int64     `yaml:"id"`
+	Author   string    `yaml:"author"`
+	Body     string    `yaml:"body"`
+	At       time.Time `yaml:"at"`
+	ThumbsUp []string  `yaml:"thumbs_up"`
 }
 
 type Review struct {
@@ -339,6 +340,9 @@ func (s Snapshot) last(cs []Comment) Comment {
 		if (s.trusted(c.Author) || c.Author == s.Bot) && !c.At.Before(l.At) {
 			l = c
 		}
+	}
+	if l.Author == s.Bot && slices.Contains(l.ThumbsUp, s.Owner) {
+		l.Author = s.Owner
 	}
 	return l
 }

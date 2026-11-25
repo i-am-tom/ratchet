@@ -1,0 +1,49 @@
+# The owner's thumbs-up on the bot's latest comment on a PR, an issue it closes or a review thread spawns a PR worker, while anyone else's does not
+bot: ratchet-bot
+owner: owner
+trusted: [friend]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    comments:
+      - id: 10
+        author: ratchet-bot
+        thumbs_up: [owner]
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    closes:
+      - number: 7
+        comments:
+          - id: 20
+            author: ratchet-bot
+            thumbs_up: [owner]
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    ci: success
+    mergeable: yes
+    threads:
+      - resolved: false
+        comments:
+          - id: 30
+            author: ratchet-bot
+            thumbs_up: [owner]
+  - number: 4
+    author: ratchet-bot
+    base: main
+    head: d
+    ci: success
+    mergeable: yes
+    comments:
+      - id: 40
+        author: ratchet-bot
+        thumbs_up: [friend, stranger]

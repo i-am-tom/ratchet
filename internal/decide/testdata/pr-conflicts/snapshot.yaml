@@ -1,0 +1,16 @@
+# A PR that conflicts with its base spawns a PR worker, listing every reason
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: no
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: failure
+    mergeable: no

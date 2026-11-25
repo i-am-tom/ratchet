@@ -1,0 +1,11 @@
+# A PR whose CI failed on its head SHA spawns a PR worker
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    sha: abc123
+    ci: failure
+    mergeable: yes

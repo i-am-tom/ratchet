@@ -92,15 +92,12 @@ func Decide(s Snapshot, r Running) []Decision {
 	var ds []Decision
 	for _, i := range s.Issues {
 		d := issue(s, r, i)
-		d.Kind, d.Number, d.LastComment = "issue", i.Number, last(i.Comments).ID
+		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
 		ds = append(ds, d)
 	}
 	for _, p := range s.PRs {
-		d := skip("no rule")
-		if n := s.stackOf(r, p.Number); n != 0 {
-			d = skip(fmt.Sprintf("stack worker running on #%d", n))
-		}
-		d.Kind, d.Number, d.LastComment = "pr", p.Number, lastPR(p).ID
+		d := pr(s, r, p)
+		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
 		ds = append(ds, d)
 	}
 	return ds
@@ -122,7 +119,7 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		return skip("awaiting sign-off")
 	case len(i.BlockedBy) > 0:
 		return skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0]))
-	case len(i.Comments) > 0 && last(i.Comments).Author == s.Bot:
+	case s.last(i.Comments).Author == s.Bot:
 		return skip("waiting on answer")
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
@@ -207,6 +204,43 @@ func (s Snapshot) find(n int) Issue {
 	return Issue{Number: n}
 }
 
+func pr(s Snapshot, r Running, p PR) Decision {
+	switch n := s.stackOf(r, p.Number); {
+	case !s.trusted(p.Author) && p.Author != s.Bot:
+		return skip("untrusted author")
+	case n != 0:
+		return skip(fmt.Sprintf("stack worker running on #%d", n))
+	case slices.Contains(r.PRs, p.Number):
+		return skip("worker running")
+	}
+	if why := s.outstanding(p); len(why) > 0 {
+		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", ")}
+	}
+	return skip("awaiting review")
+}
+
+func (s Snapshot) outstanding(p PR) []string {
+	var why []string
+	if p.CI == "failure" {
+		why = append(why, "CI failed")
+	}
+	if p.Mergeable == "no" {
+		why = append(why, "conflicts")
+	}
+	convos := [][]Comment{p.Comments}
+	for _, t := range p.Threads {
+		if !t.Resolved {
+			convos = append(convos, t.Comments)
+		}
+	}
+	for _, cs := range convos {
+		if c := s.last(cs); s.trusted(c.Author) && c.Author != s.Bot {
+			return append(why, "new comment")
+		}
+	}
+	return why
+}
+
 func skip(reason string) Decision {
 	return Decision{Action: "skip", Detail: reason}
 }
@@ -215,20 +249,20 @@ func (s Snapshot) trusted(login string) bool {
 	return login == s.Owner || slices.Contains(s.Trusted, login)
 }
 
-func last(cs []Comment) Comment {
+func (s Snapshot) last(cs []Comment) Comment {
 	var l Comment
 	for _, c := range cs {
-		if !c.At.Before(l.At) {
+		if (s.trusted(c.Author) || c.Author == s.Bot) && !c.At.Before(l.At) {
 			l = c
 		}
 	}
 	return l
 }
 
-func lastPR(p PR) Comment {
-	cs := p.Comments
+func (s Snapshot) lastPR(p PR) Comment {
+	cs := slices.Clone(p.Comments)
 	for _, t := range p.Threads {
 		cs = append(cs, t.Comments...)
 	}
-	return last(cs)
+	return s.last(cs)
 }

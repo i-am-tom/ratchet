@@ -1,0 +1,33 @@
+# An approval survives a rebase that keeps the diff, a changed diff requests a re-review, and a dismissed approval waits for review
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        diff_changed: true
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: DISMISSED
+        diff_changed: true

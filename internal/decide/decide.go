@@ -55,9 +55,10 @@ type Comment struct {
 }
 
 type Review struct {
-	Author string    `yaml:"author"`
-	State  string    `yaml:"state"`
-	At     time.Time `yaml:"at"`
+	Author      string    `yaml:"author"`
+	State       string    `yaml:"state"`
+	At          time.Time `yaml:"at"`
+	DiffChanged bool      `yaml:"diff_changed"`
 }
 
 type Thread struct {
@@ -226,6 +227,9 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if p.Draft && p.CI == "success" {
 		return Decision{Action: "mark ready"}
 	}
+	if v := s.latestReview(p); v.State == "APPROVED" && v.DiffChanged {
+		return Decision{Action: "request re-review"}
+	}
 	if s.reviewed(p) {
 		switch b := s.below(p); {
 		case b >= 0:
@@ -311,19 +315,24 @@ func (s Snapshot) above(p PR) bool {
 	return false
 }
 
-func (s Snapshot) reviewed(p PR) bool {
-	approved, at := false, time.Time{}
+func (s Snapshot) latestReview(p PR) Review {
+	var l Review
 	for _, v := range p.Reviews {
-		if v.Author == s.Owner && !v.At.Before(at) {
-			approved, at = v.State == "APPROVED", v.At
+		if v.Author == s.Owner && !v.At.Before(l.At) {
+			l = v
 		}
 	}
+	return l
+}
+
+func (s Snapshot) reviewed(p PR) bool {
+	v := s.latestReview(p)
 	for _, c := range p.comments() {
-		if c.Author == s.Owner && c.At.After(at) {
+		if c.Author == s.Owner && c.At.After(v.At) {
 			return false
 		}
 	}
-	return approved && p.CI == "success" && p.Mergeable == "yes"
+	return v.State == "APPROVED" && p.CI == "success" && p.Mergeable == "yes"
 }
 
 func skip(reason string) Decision {

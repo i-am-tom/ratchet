@@ -43,6 +43,7 @@ type PR struct {
 	Reviews   []Review  `yaml:"reviews"`
 	Comments  []Comment `yaml:"comments"`
 	Threads   []Thread  `yaml:"threads"`
+	Closes    []Issue   `yaml:"closes"`
 }
 
 type Comment struct {
@@ -233,6 +234,9 @@ func (s Snapshot) outstanding(p PR) []string {
 			convos = append(convos, t.Comments)
 		}
 	}
+	for _, i := range p.Closes {
+		convos = append(convos, i.Comments)
+	}
 	for _, cs := range convos {
 		if c := s.last(cs); s.trusted(c.Author) && c.Author != s.Bot {
 			return append(why, "new comment")
@@ -263,6 +267,9 @@ func (s Snapshot) lastPR(p PR) Comment {
 	cs := slices.Clone(p.Comments)
 	for _, t := range p.Threads {
 		cs = append(cs, t.Comments...)
+	}
+	for _, i := range p.Closes {
+		cs = append(cs, i.Comments...)
 	}
 	return s.last(cs)
 }

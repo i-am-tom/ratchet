@@ -1,0 +1,128 @@
+package github
+
+import (
+	"context"
+
+	"github.com/i-am-tom/ratchet/internal/decide"
+	"github.com/shurcooL/githubv4"
+)
+
+type pr struct {
+	Number      int
+	Author      actor
+	IsDraft     bool
+	BaseRefName string
+	HeadRefName string
+	HeadRefOid  string
+	Mergeable   string
+	Commits     struct {
+		Nodes []struct {
+			Commit struct {
+				StatusCheckRollup *struct{ State string }
+			}
+		}
+	} `graphql:"commits(last: 1)"`
+	Reviews struct {
+		Nodes []struct {
+			Author      actor
+			State       string
+			SubmittedAt *githubv4.DateTime
+		}
+	} `graphql:"reviews(last: 100)"`
+	Comments      struct{ Nodes []comment } `graphql:"comments(last: 100)"`
+	ReviewThreads struct {
+		Nodes []struct {
+			IsResolved bool
+			Comments   struct{ Nodes []comment } `graphql:"comments(last: 50)"`
+		}
+	} `graphql:"reviewThreads(first: 100)"`
+}
+
+func (c *Client) prs(ctx context.Context) ([]decide.PR, error) {
+	var ps []decide.PR
+	var q struct {
+		Repository struct {
+			PullRequests struct {
+				PageInfo pageInfo
+				Nodes    []pr
+			} `graphql:"pullRequests(states: OPEN, first: 10, after: $cursor)"`
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	vars := map[string]any{
+		"owner":  githubv4.String(c.owner),
+		"name":   githubv4.String(c.name),
+		"cursor": (*githubv4.String)(nil),
+	}
+	for {
+		if err := c.gql.Query(ctx, &q, vars); err != nil {
+			return ps, err
+		}
+		for _, p := range q.Repository.PullRequests.Nodes {
+			d, err := toPR(p)
+			if err != nil {
+				return ps, err
+			}
+			ps = append(ps, d)
+		}
+		if !q.Repository.PullRequests.PageInfo.HasNextPage {
+			return ps, nil
+		}
+		vars["cursor"] = githubv4.NewString(q.Repository.PullRequests.PageInfo.EndCursor)
+	}
+}
+
+func toPR(p pr) (decide.PR, error) {
+	cs, err := toComments(p.Comments.Nodes)
+	if err != nil {
+		return decide.PR{}, err
+	}
+	d := decide.PR{
+		Number:    p.Number,
+		Author:    p.Author.Login,
+		Draft:     p.IsDraft,
+		Base:      p.BaseRefName,
+		Head:      p.HeadRefName,
+		SHA:       p.HeadRefOid,
+		CI:        "pending",
+		Mergeable: mergeable(p.Mergeable),
+		Comments:  cs,
+	}
+	if n := p.Commits.Nodes; len(n) == 1 && n[0].Commit.StatusCheckRollup != nil {
+		d.CI = ci(n[0].Commit.StatusCheckRollup.State)
+	}
+	for _, r := range p.Reviews.Nodes {
+		rv := decide.Review{Author: r.Author.Login, State: r.State}
+		if r.SubmittedAt != nil {
+			rv.At = r.SubmittedAt.Time
+		}
+		d.Reviews = append(d.Reviews, rv)
+	}
+	for _, t := range p.ReviewThreads.Nodes {
+		cs, err := toComments(t.Comments.Nodes)
+		if err != nil {
+			return decide.PR{}, err
+		}
+		d.Threads = append(d.Threads, decide.Thread{Resolved: t.IsResolved, Comments: cs})
+	}
+	return d, nil
+}
+
+func ci(state string) string {
+	switch state {
+	case "SUCCESS":
+		return "success"
+	case "FAILURE", "ERROR":
+		return "failure"
+	}
+	return "pending"
+}
+
+func mergeable(state string) string {
+	switch state {
+	case "MERGEABLE":
+		return "yes"
+	case "CONFLICTING":
+		return "no"
+	}
+	return "unknown"
+}

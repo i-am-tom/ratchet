@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,12 +13,15 @@ import (
 	"github.com/i-am-tom/ratchet/internal/config"
 )
 
-func serve(t *testing.T, files ...string) *httptest.Server {
+func serve(t *testing.T, files ...string) (*httptest.Server, *[]string) {
 	t.Helper()
+	var bodies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer secret" {
 			t.Errorf("Authorization = %q", got)
 		}
+		body, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(body))
 		if len(files) == 0 {
 			t.Errorf("unexpected request")
 			http.Error(w, "unexpected request", http.StatusInternalServerError)
@@ -36,7 +40,7 @@ func serve(t *testing.T, files ...string) *httptest.Server {
 			t.Errorf("unserved responses: %v", files)
 		}
 	})
-	return srv
+	return srv, &bodies
 }
 
 func cfg() *config.Config {
@@ -44,7 +48,7 @@ func cfg() *config.Config {
 }
 
 func TestNewResolvesBot(t *testing.T) {
-	srv := serve(t, "viewer.json")
+	srv, _ := serve(t, "viewer.json")
 	c, err := New(context.Background(), srv.URL, cfg())
 	if err != nil {
 		t.Fatal(err)

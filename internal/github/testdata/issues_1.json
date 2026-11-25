@@ -1,0 +1,38 @@
+{
+  "data": {
+    "repository": {
+      "issues": {
+        "pageInfo": {"hasNextPage": true, "endCursor": "Y3Vyc29yOjI="},
+        "nodes": [
+          {
+            "number": 1,
+            "author": {"login": "owner"},
+            "body": "Plain issue",
+            "comments": {"nodes": [
+              {"fullDatabaseId": "3456789012", "author": {"login": "intern-beef"}, "body": "Question?", "createdAt": "2026-11-01T10:00:00Z"},
+              {"fullDatabaseId": "3456789013", "author": {"login": "owner"}, "body": "Answer.", "createdAt": "2026-11-01T11:00:00Z"}
+            ]},
+            "subIssues": {"nodes": []},
+            "closedByPullRequestsReferences": {"nodes": []},
+            "blockedBy": {"nodes": []}
+          },
+          {
+            "number": 2,
+            "author": {"login": "intern-beef"},
+            "body": "Parent",
+            "comments": {"nodes": []},
+            "subIssues": {"nodes": [
+              {"number": 3, "state": "CLOSED"},
+              {"number": 4, "state": "OPEN"}
+            ]},
+            "closedByPullRequestsReferences": {"nodes": []},
+            "blockedBy": {"nodes": [
+              {"number": 5, "state": "OPEN"},
+              {"number": 6, "state": "CLOSED"}
+            ]}
+          }
+        ]
+      }
+    }
+  }
+}

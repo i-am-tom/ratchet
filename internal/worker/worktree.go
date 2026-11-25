@@ -1,0 +1,69 @@
+package worker
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+)
+
+type Worktrees struct {
+	Checkout string
+	Branch   string
+}
+
+func (w Worktrees) dir() string {
+	return filepath.Join(w.Checkout, ".ratchet", "worktrees")
+}
+
+func (w Worktrees) Create(ctx context.Context, key string) (string, error) {
+	if err := w.Remove(ctx, key); err != nil {
+		return "", err
+	}
+	if err := git(ctx, w.Checkout, "fetch", "origin", w.Branch); err != nil {
+		return "", err
+	}
+	path := filepath.Join(w.dir(), key)
+	if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func (w Worktrees) Remove(ctx context.Context, key string) error {
+	path := filepath.Join(w.dir(), key)
+	if err := git(ctx, w.Checkout, "worktree", "remove", "--force", path); err != nil {
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+	}
+	return git(ctx, w.Checkout, "worktree", "prune")
+}
+
+func (w Worktrees) GC(ctx context.Context, running []string) error {
+	entries, err := os.ReadDir(w.dir())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	var errs []error
+	for _, e := range entries {
+		if !slices.Contains(running, e.Name()) {
+			errs = append(errs, w.Remove(ctx, e.Name()))
+		}
+	}
+	errs = append(errs, git(ctx, w.Checkout, "worktree", "prune"))
+	return errors.Join(errs...)
+}
+
+func git(ctx context.Context, dir string, args ...string) error {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git %v: %w: %s", args, err, out)
+	}
+	return nil
+}

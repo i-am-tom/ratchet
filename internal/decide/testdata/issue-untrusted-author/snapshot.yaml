@@ -10,5 +10,6 @@ issues:
     author: friend
   - number: 4
     author: ratchet-bot
+    owner_thumbs_up: true
   - number: 5
     author: owner

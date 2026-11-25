@@ -15,13 +15,14 @@ type Snapshot struct {
 }
 
 type Issue struct {
-	Number    int        `yaml:"number"`
-	Author    string     `yaml:"author"`
-	Body      string     `yaml:"body"`
-	Comments  []Comment  `yaml:"comments"`
-	SubIssues []SubIssue `yaml:"sub_issues"`
-	PRs       []int      `yaml:"prs"`
-	BlockedBy []int      `yaml:"blocked_by"`
+	Number        int        `yaml:"number"`
+	Author        string     `yaml:"author"`
+	Body          string     `yaml:"body"`
+	Comments      []Comment  `yaml:"comments"`
+	SubIssues     []SubIssue `yaml:"sub_issues"`
+	PRs           []int      `yaml:"prs"`
+	BlockedBy     []int      `yaml:"blocked_by"`
+	OwnerThumbsUp bool       `yaml:"owner_thumbs_up"`
 }
 
 type SubIssue struct {
@@ -107,6 +108,8 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
+	case s.awaitingSignOff(i):
+		return skip("awaiting sign-off")
 	case len(i.BlockedBy) > 0:
 		return skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0]))
 	case len(i.Comments) > 0 && last(i.Comments).Author == s.Bot:
@@ -115,6 +118,10 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		return skip("worker running")
 	}
 	return Decision{Action: "spawn issue worker"}
+}
+
+func (s Snapshot) awaitingSignOff(i Issue) bool {
+	return i.Author == s.Bot && !i.OwnerThumbsUp
 }
 
 func skip(reason string) Decision {

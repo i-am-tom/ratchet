@@ -1,0 +1,23 @@
+{
+  "data": {
+    "repository": {
+      "issues": {
+        "pageInfo": {"hasNextPage": false, "endCursor": "Y3Vyc29yOjM="},
+        "nodes": [
+          {
+            "number": 4,
+            "author": {"login": "friend"},
+            "body": "Linked",
+            "comments": {"nodes": []},
+            "subIssues": {"nodes": []},
+            "closedByPullRequestsReferences": {"nodes": [
+              {"number": 10, "state": "OPEN"},
+              {"number": 11, "state": "CLOSED"}
+            ]},
+            "blockedBy": {"nodes": []}
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+# A parent whose open sub-issues all have PRs waits for review
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+      - number: 3
+        state: closed
+  - number: 2
+    author: owner
+    prs: [10]

@@ -3,6 +3,7 @@ package decide
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -95,15 +96,24 @@ func Decide(s Snapshot, r Running) []Decision {
 		ds = append(ds, d)
 	}
 	for _, p := range s.PRs {
-		ds = append(ds, Decision{Kind: "pr", Number: p.Number, Action: "skip", Detail: "no rule", LastComment: lastPR(p).ID})
+		d := skip("no rule")
+		if n := s.stackOf(r, p.Number); n != 0 {
+			d = skip(fmt.Sprintf("stack worker running on #%d", n))
+		}
+		d.Kind, d.Number, d.LastComment = "pr", p.Number, lastPR(p).ID
+		ds = append(ds, d)
 	}
 	return ds
 }
 
 func issue(s Snapshot, r Running, i Issue) Decision {
+	if p := s.parentOf(i.Number); p != 0 {
+		return skip(fmt.Sprintf("part of #%d", p))
+	}
+	if len(i.SubIssues) > 0 {
+		return parent(s, r, i)
+	}
 	switch {
-	case len(i.SubIssues) > 0:
-		return skip("no rule")
 	case len(i.PRs) > 0:
 		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
 	case !s.trusted(i.Author) && i.Author != s.Bot:
@@ -122,6 +132,79 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
 	return i.Author == s.Bot && !i.OwnerThumbsUp
+}
+
+func parent(s Snapshot, r Running, i Issue) Decision {
+	var all, open, todo, unsigned, busy []string
+	if slices.Contains(r.Issues, i.Number) {
+		busy = append(busy, fmt.Sprintf("#%d", i.Number))
+	}
+	for _, sub := range i.SubIssues {
+		n := fmt.Sprintf("#%d", sub.Number)
+		all = append(all, n)
+		if sub.State != "open" {
+			continue
+		}
+		open = append(open, n)
+		switch si := s.find(sub.Number); {
+		case len(si.PRs) > 0:
+			for _, p := range si.PRs {
+				if slices.Contains(r.PRs, p) {
+					busy = append(busy, fmt.Sprintf("#%d", p))
+				}
+			}
+		case s.awaitingSignOff(si):
+			unsigned = append(unsigned, n)
+		default:
+			todo = append(todo, n)
+		}
+	}
+	switch {
+	case !s.trusted(i.Author) && i.Author != s.Bot:
+		return skip("untrusted author")
+	case s.awaitingSignOff(i):
+		return skip("awaiting sign-off")
+	case len(open) == 0:
+		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
+	case slices.Contains(r.Stacks, i.Number):
+		return skip("stack worker running")
+	case len(busy) > 0:
+		return skip("worker running on " + strings.Join(busy, ", "))
+	case len(todo) == 0 && len(unsigned) == 0:
+		return skip("sub-issues in review")
+	case len(todo) == 0:
+		return skip("sub-issues awaiting sign-off")
+	}
+	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
+}
+
+func (s Snapshot) parentOf(n int) int {
+	for _, i := range s.Issues {
+		for _, sub := range i.SubIssues {
+			if sub.Number == n {
+				return i.Number
+			}
+		}
+	}
+	return 0
+}
+
+func (s Snapshot) stackOf(r Running, pr int) int {
+	for _, i := range s.Issues {
+		if p := s.parentOf(i.Number); p != 0 && slices.Contains(i.PRs, pr) && slices.Contains(r.Stacks, p) {
+			return p
+		}
+	}
+	return 0
+}
+
+func (s Snapshot) find(n int) Issue {
+	for _, i := range s.Issues {
+		if i.Number == n {
+			return i
+		}
+	}
+	return Issue{Number: n}
 }
 
 func skip(reason string) Decision {

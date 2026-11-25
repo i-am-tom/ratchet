@@ -1,0 +1,16 @@
+# A parent whose open sub-issues without a PR all await the owner's thumbs-up spawns nothing
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+      - number: 3
+        state: open
+  - number: 2
+    author: ratchet-bot
+  - number: 3
+    author: owner
+    prs: [10]

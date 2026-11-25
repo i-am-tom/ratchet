@@ -1,0 +1,24 @@
+# A parent with open sub-issues lacking PRs spawns one stack worker for them, and its sub-issues are never picked up alone
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+      - number: 3
+        state: open
+      - number: 4
+        state: closed
+      - number: 5
+        state: open
+  - number: 2
+    author: owner
+    prs: [10]
+  - number: 3
+    author: owner
+  - number: 5
+    author: owner
+running:
+  issues: [3]

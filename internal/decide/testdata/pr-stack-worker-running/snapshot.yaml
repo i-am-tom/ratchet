@@ -1,0 +1,43 @@
+# A sub-issue's PR gets no PR worker while its parent's stack worker is running
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+      - number: 3
+        state: open
+  - number: 2
+    author: owner
+    prs: [10]
+  - number: 3
+    author: owner
+    prs: [11]
+  - number: 4
+    author: owner
+    sub_issues:
+      - number: 5
+        state: open
+  - number: 5
+    author: owner
+    prs: [12]
+prs:
+  - number: 10
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+  - number: 11
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: failure
+  - number: 12
+    author: ratchet-bot
+    base: main
+    head: c
+    ci: failure
+running:
+  stacks: [1]

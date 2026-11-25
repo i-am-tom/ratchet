@@ -1,0 +1,35 @@
+# An owner comment on an issue or parent awaiting sign-off spawns a discussion worker, unless one is running or the bot spoke last
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: ratchet-bot
+    comments:
+      - id: 10
+        author: owner
+  - number: 2
+    author: ratchet-bot
+    comments:
+      - id: 20
+        author: owner
+        at: 2026-01-01T10:00:00Z
+      - id: 21
+        author: ratchet-bot
+        at: 2026-01-01T11:00:00Z
+  - number: 3
+    author: ratchet-bot
+    comments:
+      - id: 30
+        author: owner
+  - number: 4
+    author: ratchet-bot
+    sub_issues:
+      - number: 5
+        state: open
+    comments:
+      - id: 40
+        author: owner
+  - number: 5
+    author: owner
+running:
+  issues: [3]

@@ -1,0 +1,32 @@
+# An owner comment on a sub-issue no stack or PR worker picks up spawns a discussion worker, while one a stack worker picks up is left to it
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: ratchet-bot
+    sub_issues:
+      - number: 2
+        state: open
+  - number: 2
+    author: owner
+    comments:
+      - id: 20
+        author: owner
+  - number: 3
+    author: owner
+    sub_issues:
+      - number: 4
+        state: open
+      - number: 5
+        state: open
+  - number: 4
+    author: owner
+    comments:
+      - id: 40
+        author: owner
+  - number: 5
+    author: owner
+    prs: [10]
+    comments:
+      - id: 50
+        author: owner

@@ -87,8 +87,9 @@ func (d Decision) String() string {
 	return s
 }
 
-func Decide(s Snapshot, r Running) []Decision {
+func Decide(s Snapshot, r Running) ([]Decision, bool) {
 	var ds []Decision
+	active := len(r.Issues)+len(r.PRs)+len(r.Stacks) > 0
 	for _, i := range s.Issues {
 		d := issue(s, r, i)
 		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
@@ -103,8 +104,12 @@ func Decide(s Snapshot, r Running) []Decision {
 		d := prs[k]
 		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
 		ds = append(ds, d)
+		active = active || p.CI == "pending"
 	}
-	return ds
+	for _, d := range ds {
+		active = active || d.Action != "skip"
+	}
+	return ds, active
 }
 
 func issue(s Snapshot, r Running, i Issue) Decision {

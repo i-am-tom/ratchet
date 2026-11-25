@@ -1,0 +1,8 @@
+# A running worker makes the iteration active even when every decision is a skip
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+running:
+  issues: [1]

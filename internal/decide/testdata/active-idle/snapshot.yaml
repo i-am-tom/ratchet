@@ -1,0 +1,13 @@
+# Only skips, settled CI and no running worker leave the iteration idle
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: stranger
+prs:
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes

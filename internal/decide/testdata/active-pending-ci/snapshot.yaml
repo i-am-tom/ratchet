@@ -1,0 +1,10 @@
+# An open PR with pending CI makes the iteration active
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: pending
+    mergeable: yes

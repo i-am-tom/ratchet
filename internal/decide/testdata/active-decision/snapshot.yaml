@@ -1,0 +1,6 @@
+# Any decision other than skip makes the iteration active
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner

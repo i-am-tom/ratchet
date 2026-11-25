@@ -2,6 +2,7 @@ package decide
 
 import (
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,9 +32,11 @@ func TestGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			var b strings.Builder
-			for _, d := range Decide(c.Snapshot, c.Running) {
+			ds, active := Decide(c.Snapshot, c.Running)
+			for _, d := range ds {
 				b.WriteString(d.String() + "\n")
 			}
+			fmt.Fprintf(&b, "active: %t\n", active)
 			got := b.String()
 			path := filepath.Join(dir, "want.txt")
 			if *update {

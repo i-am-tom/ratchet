@@ -2,3 +2,4 @@ pr #1: skip: stack busy (#2)
 pr #2: spawn PR worker: CI failed
 pr #3: skip: stack busy (#2)
 pr #4: spawn PR worker: CI failed
+active: true

@@ -60,15 +60,17 @@ List every open issue in the repository. For each one:
    issue (`Closes #N`, `Fixes #N`, `Resolves #N`) or that appears in the
    issue's linked/development section. If one exists, skip the issue; phase 2
    will take care of the PR.
-2. If the issue has open sub-issues, it closes through them; never give it
+2. If the issue was opened by `intern-beef` and the owner hasn't reacted to
+   it with 👍, skip it: it is awaiting sign-off.
+3. If the issue has open sub-issues, it closes through them; never give it
    its own PR. Unless a **stack worker** is already running for it, spawn one
-   (see [Stack worker](#stack-worker)) to implement every sub-issue that has
-   no PR yet. Sub-issues are never picked up one at a time.
-3. If the issue is blocked by an open issue (GitHub issue dependencies),
+   (see [Stack worker](#stack-worker)) to implement every signed-off sub-issue
+   that has no PR yet. Sub-issues are never picked up one at a time.
+4. If the issue is blocked by an open issue (GitHub issue dependencies),
    skip it.
-4. If the issue is waiting on an answer (its last comment is agent-authored
+5. If the issue is waiting on an answer (its last comment is agent-authored
    and asks questions), skip it.
-5. Otherwise, spawn one **issue worker** (see [Workers](#workers)) for the
+6. Otherwise, spawn one **issue worker** (see [Workers](#workers)) for the
    issue. Run independent workers in parallel, each in its own worktree.
 
 ### 2. Pull requests

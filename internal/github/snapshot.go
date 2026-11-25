@@ -16,6 +16,9 @@ type comment struct {
 	Author         actor
 	Body           string
 	CreatedAt      githubv4.DateTime
+	Reactions      struct {
+		Nodes []struct{ User actor }
+	} `graphql:"reactions(content: THUMBS_UP, first: 25)"`
 }
 
 type ref struct {
@@ -106,7 +109,11 @@ func toComments(ns []comment) ([]decide.Comment, error) {
 		if err != nil {
 			return nil, err
 		}
-		cs = append(cs, decide.Comment{ID: id, Author: n.Author.Login, Body: n.Body, At: n.CreatedAt.Time})
+		c := decide.Comment{ID: id, Author: n.Author.Login, Body: n.Body, At: n.CreatedAt.Time}
+		for _, r := range n.Reactions.Nodes {
+			c.ThumbsUp = append(c.ThumbsUp, r.User.Login)
+		}
+		cs = append(cs, c)
 	}
 	return cs, nil
 }

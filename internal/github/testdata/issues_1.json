@@ -9,7 +9,7 @@
             "author": {"login": "owner"},
             "body": "Plain issue",
             "comments": {"nodes": [
-              {"fullDatabaseId": "3456789012", "author": {"login": "intern-beef"}, "body": "Question?", "createdAt": "2026-11-01T10:00:00Z"},
+              {"fullDatabaseId": "3456789012", "author": {"login": "intern-beef"}, "body": "Question?", "createdAt": "2026-11-01T10:00:00Z", "reactions": {"nodes": [{"user": {"login": "owner"}}]}},
               {"fullDatabaseId": "3456789013", "author": {"login": "owner"}, "body": "Answer.", "createdAt": "2026-11-01T11:00:00Z"}
             ]},
             "subIssues": {"nodes": []},

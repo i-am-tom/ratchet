@@ -1,0 +1,17 @@
+# The owner's thumbs-up on the bot's question answers it, while anyone else's does not
+bot: ratchet-bot
+owner: owner
+trusted: [friend]
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: ratchet-bot
+        thumbs_up: [owner]
+  - number: 2
+    author: owner
+    comments:
+      - id: 20
+        author: ratchet-bot
+        thumbs_up: [friend, stranger]

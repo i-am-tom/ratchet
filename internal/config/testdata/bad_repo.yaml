@@ -1,0 +1,4 @@
+repo: ratchet
+token_env: RATCHET_GITHUB_TOKEN
+worker:
+  command: [claude]

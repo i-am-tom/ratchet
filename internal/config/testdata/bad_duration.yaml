@@ -1,0 +1,5 @@
+repo: a/b
+token_env: RATCHET_GITHUB_TOKEN
+worker:
+  command: [claude]
+backoff: [5m, soon]

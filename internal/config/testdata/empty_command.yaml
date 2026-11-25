@@ -1,0 +1,4 @@
+repo: a/b
+token_env: RATCHET_GITHUB_TOKEN
+worker:
+  command: []

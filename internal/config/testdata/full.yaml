@@ -1,0 +1,9 @@
+repo: i-am-tom/ratchet
+owner: i-am-tom
+trusted: [i-am-tom]
+token_env: RATCHET_GITHUB_TOKEN
+checkout: ~/src/ratchet
+worker:
+  command: [claude, -p]
+  max_parallel: 4
+backoff: [5m, 10m, 20m, 30m, 1h]

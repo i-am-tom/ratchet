@@ -1,0 +1,4 @@
+repo: a/b
+token_env: RATCHET_EMPTY_TOKEN
+worker:
+  command: [claude]

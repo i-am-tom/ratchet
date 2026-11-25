@@ -1,0 +1,7 @@
+repo: a/b
+owner: alice
+trusted: [bob]
+token_env: RATCHET_GITHUB_TOKEN
+checkout: /srv/b
+worker:
+  command: [claude]

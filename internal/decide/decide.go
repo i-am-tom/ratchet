@@ -96,7 +96,12 @@ func Decide(s Snapshot, r Running) []Decision {
 		ds = append(ds, d)
 	}
 	for _, p := range s.PRs {
-		ds = append(ds, Decision{Kind: "pr", Number: p.Number, Action: "skip", Detail: "no rule", LastComment: lastPR(p).ID})
+		d := skip("no rule")
+		if n := s.stackOf(r, p.Number); n != 0 {
+			d = skip(fmt.Sprintf("stack worker running on #%d", n))
+		}
+		d.Kind, d.Number, d.LastComment = "pr", p.Number, lastPR(p).ID
+		ds = append(ds, d)
 	}
 	return ds
 }
@@ -179,6 +184,15 @@ func (s Snapshot) parentOf(n int) int {
 			if sub.Number == n {
 				return i.Number
 			}
+		}
+	}
+	return 0
+}
+
+func (s Snapshot) stackOf(r Running, pr int) int {
+	for _, i := range s.Issues {
+		if p := s.parentOf(i.Number); p != 0 && slices.Contains(i.PRs, pr) && slices.Contains(r.Stacks, p) {
+			return p
 		}
 	}
 	return 0

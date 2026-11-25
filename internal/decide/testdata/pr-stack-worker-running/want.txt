@@ -1,0 +1,8 @@
+issue #1: skip: stack worker running
+issue #2: skip: part of #1
+issue #3: skip: part of #1
+issue #4: skip: sub-issues in review
+issue #5: skip: part of #4
+pr #10: skip: stack worker running on #1
+pr #11: skip: stack worker running on #1
+pr #12: skip: no rule

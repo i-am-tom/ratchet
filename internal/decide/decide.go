@@ -130,7 +130,7 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
-	var all, open, todo []string
+	var all, open, todo, unsigned []string
 	for _, sub := range i.SubIssues {
 		n := fmt.Sprintf("#%d", sub.Number)
 		all = append(all, n)
@@ -138,19 +138,27 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 			continue
 		}
 		open = append(open, n)
-		if !s.hasPR(sub.Number) {
+		switch si := s.find(sub.Number); {
+		case len(si.PRs) > 0:
+		case s.awaitingSignOff(si):
+			unsigned = append(unsigned, n)
+		default:
 			todo = append(todo, n)
 		}
 	}
 	switch {
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
+	case s.awaitingSignOff(i):
+		return skip("awaiting sign-off")
 	case len(open) == 0:
 		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
 	case slices.Contains(r.Stacks, i.Number):
 		return skip("stack worker running")
-	case len(todo) == 0:
+	case len(todo) == 0 && len(unsigned) == 0:
 		return skip("sub-issues in review")
+	case len(todo) == 0:
+		return skip("sub-issues awaiting sign-off")
 	}
 	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
 }
@@ -166,13 +174,13 @@ func (s Snapshot) parentOf(n int) int {
 	return 0
 }
 
-func (s Snapshot) hasPR(n int) bool {
+func (s Snapshot) find(n int) Issue {
 	for _, i := range s.Issues {
 		if i.Number == n {
-			return len(i.PRs) > 0
+			return i
 		}
 	}
-	return false
+	return Issue{Number: n}
 }
 
 func skip(reason string) Decision {

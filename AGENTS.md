@@ -59,7 +59,7 @@ List every open issue in the repository. For each one:
 1. Check whether an open PR already addresses it: a PR whose body links the
    issue (`Closes #N`, `Fixes #N`, `Resolves #N`) or that appears in the
    issue's linked/development section. If one exists, skip the issue; phase 2
-   will take care of the PR.
+   will take care of the PR, including comments on the issue.
 2. If the issue was opened by `intern-beef` and the owner hasn't reacted to
    it with 👍, skip it: it is awaiting sign-off.
 3. If the issue has open sub-issues, it closes through them; never give it
@@ -80,8 +80,9 @@ For each PR, spawn one **PR worker** if anything on it is waiting on us:
 
 - CI is failing on the latest head commit;
 - the PR has a merge conflict with its base branch;
-- the last comment in the PR conversation, or in any unresolved review
-  thread, is not ours (unanswered questions, requested changes, bot findings).
+- the last comment in the PR conversation, in the conversation of an issue
+  the PR closes, or in any unresolved review thread, is not ours (unanswered
+  questions, requested changes, bot findings).
 
 Only one worker may touch a stack at a time, since workers rebase the layers
 above the one they change.
@@ -208,8 +209,9 @@ at once and the owner can review the whole stack in one sitting.
 
 ### PR worker
 
-1. Read the PR, its diff, CI status on the latest head and all review threads,
-   up to the last comment ID in its prompt.
+1. Read the PR, its diff, CI status on the latest head, all review threads
+   and the comments on the issues it closes, up to the last comment ID in its
+   prompt.
 2. Start from the remote branch: after a lower layer merges, GitHub rebases
    the layers above it, so local copies of stack branches can be stale.
    Resolve merge conflicts by rebasing the PR branch onto its base, and push

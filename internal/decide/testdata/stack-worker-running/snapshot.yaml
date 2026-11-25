@@ -1,0 +1,24 @@
+# A running worker anywhere in a stack keeps every other layer busy, even lower layers needing work
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+    mergeable: yes
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: success
+    mergeable: yes
+  - number: 3
+    author: ratchet-bot
+    base: b
+    head: c
+    ci: success
+    mergeable: yes
+running:
+  prs: [2]

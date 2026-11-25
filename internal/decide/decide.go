@@ -96,8 +96,13 @@ func Decide(s Snapshot, r Running) []Decision {
 		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
 		ds = append(ds, d)
 	}
-	for _, p := range s.PRs {
-		d := pr(s, r, p)
+	prs := make([]Decision, len(s.PRs))
+	for k, p := range s.PRs {
+		prs[k] = pr(s, r, p)
+	}
+	s.stacks(prs)
+	for k, p := range s.PRs {
+		d := prs[k]
 		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
 		ds = append(ds, d)
 	}
@@ -243,6 +248,45 @@ func (s Snapshot) outstanding(p PR) []string {
 		}
 	}
 	return why
+}
+
+func (s Snapshot) stacks(ds []Decision) {
+	roots := make([]int, len(s.PRs))
+	depths := make([]int, len(s.PRs))
+	busy := map[int]int{}
+	for k := range s.PRs {
+		roots[k] = k
+		for j := s.below(k); j >= 0 && depths[k] < len(s.PRs); j = s.below(j) {
+			roots[k], depths[k] = j, depths[k]+1
+		}
+		if ds[k].Action != "spawn PR worker" && ds[k].Detail != "worker running" {
+			continue
+		}
+		if b, ok := busy[roots[k]]; !ok || rank(ds[k], depths[k]) < rank(ds[b], depths[b]) {
+			busy[roots[k]] = k
+		}
+	}
+	for k := range s.PRs {
+		if b, ok := busy[roots[k]]; ok && b != k {
+			ds[k] = skip(fmt.Sprintf("stack busy (#%d)", s.PRs[b].Number))
+		}
+	}
+}
+
+func rank(d Decision, depth int) int {
+	if d.Detail == "worker running" {
+		return depth
+	}
+	return depth + 1<<30
+}
+
+func (s Snapshot) below(k int) int {
+	for j, p := range s.PRs {
+		if p.Head == s.PRs[k].Base {
+			return j
+		}
+	}
+	return -1
 }
 
 func skip(reason string) Decision {

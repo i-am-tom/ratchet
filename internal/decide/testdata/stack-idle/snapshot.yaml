@@ -1,0 +1,16 @@
+# A stack with no layer needing work leaves every layer to the later rules
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: pending
+    mergeable: unknown

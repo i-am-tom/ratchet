@@ -111,8 +111,10 @@ the coordinator. PRs with nothing outstanding that are still waiting on human
 review are skipped.
 
 If the owner approved a PR and its diff has changed since, the coordinator
-re-requests the owner's review and comments on the PR saying what changed,
-unless it has already done so for the current head.
+dismisses that approval (`gh api -X PUT
+repos/<owner>/<repo>/pulls/<N>/reviews/<id>/dismissals -f event=DISMISS -f
+message=…`), so the PR no longer shows as approved, re-requests the owner's
+review, and comments on the PR saying what changed.
 
 #### Merging reviewed PRs
 

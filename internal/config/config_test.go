@@ -11,31 +11,38 @@ import (
 func TestLoad(t *testing.T) {
 	t.Setenv("HOME", "/home/test")
 	t.Setenv("GITHUB_TOKEN", "secret")
+	t.Setenv("RATCHET_WEBHOOK_SECRET", "hook")
 
 	cases := map[string]struct {
 		want *Config
 		err  string
 	}{
 		"full.yaml": {want: &Config{
-			Repo:     "i-am-tom/ratchet",
-			Owner:    "i-am-tom",
-			Trusted:  []string{"i-am-tom"},
-			Token:    "secret",
-			Checkout: "/home/test/src/ratchet",
-			Worker:   Worker{Command: []string{"claude", "-p"}, MaxParallel: 4},
+			Repo:          "i-am-tom/ratchet",
+			Owner:         "i-am-tom",
+			Trusted:       []string{"i-am-tom"},
+			Token:         "secret",
+			Checkout:      "/home/test/src/ratchet",
+			Worker:        Worker{Command: []string{"claude", "-p"}, MaxParallel: 4},
+			Listen:        "127.0.0.1:9000",
+			WebhookSecret: "hook",
 		}},
 		"defaults.yaml": {want: &Config{
-			Repo:     "a/b",
-			Owner:    "alice",
-			Trusted:  []string{"bob", "alice"},
-			Token:    "secret",
-			Checkout: "/srv/b",
-			Worker:   Worker{Command: []string{"claude"}, MaxParallel: 4},
+			Repo:          "a/b",
+			Owner:         "alice",
+			Trusted:       []string{"bob", "alice"},
+			Token:         "secret",
+			Checkout:      "/srv/b",
+			Worker:        Worker{Command: []string{"claude"}, MaxParallel: 4},
+			Listen:        ":8080",
+			WebhookSecret: "hook",
 		}},
 		"max_parallel.yaml": {want: &Config{
-			Repo:   "a/b",
-			Token:  "secret",
-			Worker: Worker{Command: []string{"claude"}, MaxParallel: 2},
+			Repo:          "a/b",
+			Token:         "secret",
+			Worker:        Worker{Command: []string{"claude"}, MaxParallel: 2},
+			Listen:        ":8080",
+			WebhookSecret: "hook",
 		}},
 		"missing_repo.yaml":  {err: "repo: missing"},
 		"bad_repo.yaml":      {err: `repo: "ratchet" is not owner/name`},

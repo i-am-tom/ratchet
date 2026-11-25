@@ -17,12 +17,14 @@ type Worker struct {
 }
 
 type Config struct {
-	Repo     string
-	Owner    string
-	Trusted  []string
-	Token    string
-	Checkout string
-	Worker   Worker
+	Repo          string
+	Owner         string
+	Trusted       []string
+	Token         string
+	Checkout      string
+	Worker        Worker
+	Listen        string
+	WebhookSecret string
 }
 
 type file struct {
@@ -30,6 +32,7 @@ type file struct {
 	Owner    string   `yaml:"owner"`
 	Trusted  []string `yaml:"trusted"`
 	Checkout string   `yaml:"checkout"`
+	Listen   string   `yaml:"listen"`
 	Worker   struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
@@ -61,12 +64,17 @@ func Load(path string) (*Config, error) {
 	}
 
 	c := &Config{
-		Repo:     f.Repo,
-		Owner:    f.Owner,
-		Trusted:  f.Trusted,
-		Token:    token,
-		Checkout: f.Checkout,
-		Worker:   Worker{Command: f.Worker.Command, MaxParallel: f.Worker.MaxParallel},
+		Repo:          f.Repo,
+		Owner:         f.Owner,
+		Trusted:       f.Trusted,
+		Token:         token,
+		Checkout:      f.Checkout,
+		Worker:        Worker{Command: f.Worker.Command, MaxParallel: f.Worker.MaxParallel},
+		Listen:        f.Listen,
+		WebhookSecret: os.Getenv("RATCHET_WEBHOOK_SECRET"),
+	}
+	if c.Listen == "" {
+		c.Listen = ":8080"
 	}
 	if c.Worker.MaxParallel == 0 {
 		c.Worker.MaxParallel = 4

@@ -59,9 +59,9 @@ every open PR afresh. It ends by reporting a table with one row per open issue
 and PR, the ID of the last comment it saw on it, and what was decided for it
 (worker spawned, waiting on review, waiting on an answer, blocked, merged…),
 so nothing can drop out unnoticed. The table is built from the full list of
-open issues and PRs; never filter or collapse rows to keep it short. A worker's prompt includes that comment ID:
-the worker addresses comments up to and including it, and anything newer is
-picked up by the next iteration.
+open issues and PRs; never filter or collapse rows to keep it short. A
+worker's prompt includes that comment ID: the worker addresses comments up to
+and including it, and anything newer is picked up by the next iteration.
 
 ### 1. Issues
 
@@ -79,7 +79,8 @@ List every open issue in the repository. For each one:
    that has no PR yet. The parent's own sign-off doesn't matter, only its
    sub-issues'. Sub-issues are never picked up one at a time.
 4. If the issue was opened by `intern-beef` and the owner hasn't reacted to
-   it with 👍, skip it: it is awaiting sign-off.
+   it with 👍, it is awaiting sign-off: don't implement it, but its comments
+   are still answered (see the discussion worker below).
 5. If the issue is waiting on an answer (its last comment is agent-authored
    and asks questions), skip it.
 6. Otherwise, spawn one **issue worker** (see [Workers](#workers)) for the

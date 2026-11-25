@@ -25,6 +25,11 @@ through gh's credential helper. Never use or switch to another account.
 Communication happens on GitHub. Questions go in a comment on the issue or PR
 they concern, never only to the caller.
 
+Anything the loop is waiting on the owner for must be visible on GitHub: a
+comment, a review request or an issue. The coordinator's report to the caller
+is a record, never the place to ask. If the caller has to ask about something
+in the session, that is a gap in this file: fix it here.
+
 ## On session start
 
 Before doing anything else, ask the caller:
@@ -95,11 +100,17 @@ A green, mergeable PR that is [reviewed](#merging-reviewed-prs) is merged by
 the coordinator. PRs with nothing outstanding that are still waiting on human
 review are skipped.
 
+If the owner approved a PR and its diff has changed since, the coordinator
+re-requests the owner's review and comments on the PR saying what changed,
+unless it has already done so for the current head.
+
 #### Merging reviewed PRs
 
 A PR is **reviewed** when all of these hold:
 
-- it has a GitHub review from the owner (`i-am-tom`) in state `APPROVED`;
+- it has a GitHub review from the owner (`i-am-tom`) in state `APPROVED`
+  on a commit whose diff against its base matches the latest head's (a rebase
+  that leaves the diff unchanged keeps the approval);
 - it is the owner's most recent review or comment on the PR (anything the
   owner says after approving needs a fresh approval once it's addressed);
 - CI is green on the latest head commit and the PR is mergeable.

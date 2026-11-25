@@ -1,4 +1,4 @@
-# One issue and one PR with no rule yet are both skipped
+# One parent issue and one PR with no rule yet are both skipped
 bot: ratchet-bot
 owner: owner
 issues:
@@ -7,6 +7,9 @@ issues:
     comments:
       - id: 10
         author: owner
+    sub_issues:
+      - number: 3
+        state: closed
 prs:
   - number: 2
     author: ratchet-bot

@@ -2,6 +2,7 @@ package decide
 
 import (
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -88,12 +89,40 @@ func (d Decision) String() string {
 func Decide(s Snapshot, r Running) []Decision {
 	var ds []Decision
 	for _, i := range s.Issues {
-		ds = append(ds, Decision{Kind: "issue", Number: i.Number, Action: "skip", Detail: "no rule", LastComment: last(i.Comments).ID})
+		d := issue(s, r, i)
+		d.Kind, d.Number, d.LastComment = "issue", i.Number, last(i.Comments).ID
+		ds = append(ds, d)
 	}
 	for _, p := range s.PRs {
 		ds = append(ds, Decision{Kind: "pr", Number: p.Number, Action: "skip", Detail: "no rule", LastComment: lastPR(p).ID})
 	}
 	return ds
+}
+
+func issue(s Snapshot, r Running, i Issue) Decision {
+	switch {
+	case len(i.SubIssues) > 0:
+		return skip("no rule")
+	case len(i.PRs) > 0:
+		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
+	case !s.trusted(i.Author) && i.Author != s.Bot:
+		return skip("untrusted author")
+	case len(i.BlockedBy) > 0:
+		return skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0]))
+	case len(i.Comments) > 0 && last(i.Comments).Author == s.Bot:
+		return skip("waiting on answer")
+	case slices.Contains(r.Issues, i.Number):
+		return skip("worker running")
+	}
+	return Decision{Action: "spawn issue worker"}
+}
+
+func skip(reason string) Decision {
+	return Decision{Action: "skip", Detail: reason}
+}
+
+func (s Snapshot) trusted(login string) bool {
+	return login == s.Owner || slices.Contains(s.Trusted, login)
 }
 
 func last(cs []Comment) Comment {

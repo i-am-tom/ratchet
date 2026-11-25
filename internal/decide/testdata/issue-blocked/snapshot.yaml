@@ -1,0 +1,10 @@
+# An issue blocked by an open issue is skipped
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    blocked_by: [2]
+    comments:
+      - id: 10
+        author: ratchet-bot

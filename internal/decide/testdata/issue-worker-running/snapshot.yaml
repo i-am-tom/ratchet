@@ -1,0 +1,8 @@
+# An issue with a worker already running is skipped
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+running:
+  issues: [1]

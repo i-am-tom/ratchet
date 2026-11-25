@@ -1,0 +1,16 @@
+# One issue and one PR with no rule yet are both skipped
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: owner
+prs:
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: feature
+    ci: pending
+    mergeable: unknown

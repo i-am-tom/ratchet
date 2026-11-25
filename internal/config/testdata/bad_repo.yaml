@@ -1,0 +1,3 @@
+repo: ratchet
+worker:
+  command: [claude]

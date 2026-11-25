@@ -1,0 +1,89 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	t.Setenv("HOME", "/home/test")
+	t.Setenv("GITHUB_TOKEN", "secret")
+
+	cases := map[string]struct {
+		want *Config
+		err  string
+	}{
+		"full.yaml": {want: &Config{
+			Repo:     "i-am-tom/ratchet",
+			Owner:    "i-am-tom",
+			Trusted:  []string{"i-am-tom"},
+			Token:    "secret",
+			Checkout: "/home/test/src/ratchet",
+			Worker:   Worker{Command: []string{"claude", "-p"}, MaxParallel: 4},
+		}},
+		"defaults.yaml": {want: &Config{
+			Repo:     "a/b",
+			Owner:    "alice",
+			Trusted:  []string{"bob", "alice"},
+			Token:    "secret",
+			Checkout: "/srv/b",
+			Worker:   Worker{Command: []string{"claude"}, MaxParallel: 4},
+		}},
+		"max_parallel.yaml": {want: &Config{
+			Repo:   "a/b",
+			Token:  "secret",
+			Worker: Worker{Command: []string{"claude"}, MaxParallel: 2},
+		}},
+		"missing_repo.yaml":  {err: "repo: missing"},
+		"bad_repo.yaml":      {err: `repo: "ratchet" is not owner/name`},
+		"empty_command.yaml": {err: "worker.command: empty"},
+	}
+
+	paths, err := filepath.Glob("testdata/*.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paths) != len(cases) {
+		t.Fatalf("got %d testdata files, want %d", len(paths), len(cases))
+	}
+	for _, path := range paths {
+		name := filepath.Base(path)
+		t.Run(name, func(t *testing.T) {
+			tc, ok := cases[name]
+			if !ok {
+				t.Fatalf("no expectation for %s", name)
+			}
+			got, err := Load(path)
+			if tc.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.err) {
+					t.Fatalf("got error %v, want %q", err, tc.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLoadToken(t *testing.T) {
+	for name, set := range map[string]bool{"unset": false, "empty": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("GITHUB_TOKEN", "")
+			if !set {
+				os.Unsetenv("GITHUB_TOKEN")
+			}
+			_, err := Load("testdata/full.yaml")
+			if err == nil || !strings.Contains(err.Error(), "GITHUB_TOKEN") {
+				t.Fatalf("got error %v, want one naming GITHUB_TOKEN", err)
+			}
+		})
+	}
+}

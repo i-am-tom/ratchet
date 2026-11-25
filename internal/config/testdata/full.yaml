@@ -1,0 +1,7 @@
+repo: i-am-tom/ratchet
+owner: i-am-tom
+trusted: [i-am-tom]
+checkout: ~/src/ratchet
+worker:
+  command: [claude, -p]
+  max_parallel: 4

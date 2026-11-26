@@ -256,8 +256,12 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if v := s.latestReview(p); v.State == "APPROVED" && v.DiffChanged {
 		return Decision{Action: "request re-review"}
 	}
-	if s.reviewed(p) {
+	if s.approved(p) {
 		switch b := s.below(p); {
+		case p.CI != "success":
+			return skip("approved, waiting for CI")
+		case p.Mergeable != "yes":
+			return skip("approved, waiting for mergeability")
 		case b >= 0:
 			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
 		case s.mergedInto(p):
@@ -362,14 +366,14 @@ func (s Snapshot) latestReview(p PR) Review {
 	return l
 }
 
-func (s Snapshot) reviewed(p PR) bool {
+func (s Snapshot) approved(p PR) bool {
 	v := s.latestReview(p)
 	for _, c := range p.comments() {
 		if c.Author == s.Owner && c.At.After(v.At) {
 			return false
 		}
 	}
-	return v.State == "APPROVED" && p.CI == "success" && p.Mergeable == "yes"
+	return v.State == "APPROVED"
 }
 
 func skip(reason string) Decision {

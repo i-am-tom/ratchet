@@ -1,2 +1,2 @@
-pr #2: skip: awaiting review
+pr #2: skip: approved, waiting for CI
 pr #1: delete branch: a

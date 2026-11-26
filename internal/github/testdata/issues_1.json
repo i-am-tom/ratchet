@@ -20,6 +20,7 @@
             "number": 2,
             "author": {"login": "intern-beef"},
             "body": "Parent",
+            "reactions": {"nodes": [{"user": {"login": "friend"}}, {"user": {"login": "owner"}}]},
             "comments": {"nodes": []},
             "subIssues": {"nodes": [
               {"number": 3, "state": "CLOSED"},

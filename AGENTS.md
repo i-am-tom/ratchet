@@ -53,6 +53,13 @@ not ask this question. They do their one job and exit.
 The loop is run by a single **coordinator** agent. Each iteration has three
 phases: issues, pull requests, sleep.
 
+The coordinator runs phases 1 and 2 with Ratchet instead of by hand:
+`GITHUB_TOKEN=$(gh auth token --user intern-beef) go run ./cmd/ratchet run
+--config ratchet.example.yaml --until-idle`. Ratchet implements the rules
+below, spawns the workers and prints the table; when it exits, the coordinator
+sleeps (phase 3) and runs it again. If Ratchet fails, fall back to running the
+phases by hand.
+
 Every decision is made from the current state of the repository, never from
 "what changed since last time": each iteration looks at every open issue and
 every open PR afresh. It ends by reporting a table with one row per open issue

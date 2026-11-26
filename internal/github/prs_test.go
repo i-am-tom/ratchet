@@ -92,3 +92,27 @@ func TestCI(t *testing.T) {
 		}
 	}
 }
+
+func TestClosesBody(t *testing.T) {
+	for body, want := range map[string][]int{
+		"Closes #4":                           {4},
+		"fixed #1, RESOLVES #2 and close #3":  {1, 2, 3},
+		"Fixes #5\nResolved #6. Closed #7":    {5, 6, 7},
+		"closes #8 and Closes #8":             {8},
+		"See #4":                              nil,
+		"closes acme/other#5":                 nil,
+		"closes #12a":                         nil,
+		"encloses #6, prefixes #7, fixing #8": nil,
+	} {
+		if got := closes(pr{Body: body}, "acme/widgets"); !reflect.DeepEqual(got, want) {
+			t.Errorf("closes(%q) = %v, want %v", body, got, want)
+		}
+	}
+}
+
+func TestSnapshotLinksClosingPRs(t *testing.T) {
+	s, _ := snapshot(t, "issues_2.json", "prs_closing.json", "merged_none.json")
+	if got := s.Issues[0].PRs; !reflect.DeepEqual(got, []int{10, 12}) {
+		t.Errorf("issue #4 PRs = %v, want [10 12]", got)
+	}
+}

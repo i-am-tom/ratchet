@@ -2,7 +2,10 @@ package github
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 	"github.com/shurcooL/githubv4"
@@ -16,7 +19,14 @@ type pr struct {
 	HeadRefName string
 	HeadRefOid  string
 	Mergeable   string
-	Commits     struct {
+	Body        string
+	Closing     struct {
+		Nodes []struct {
+			Number     int
+			Repository struct{ NameWithOwner string }
+		}
+	} `graphql:"closingIssuesReferences(first: 25)"`
+	Commits struct {
 		Nodes []struct {
 			Commit struct {
 				StatusCheckRollup *struct{ State string }
@@ -41,8 +51,26 @@ type pr struct {
 	} `graphql:"reviewThreads(first: 100)"`
 }
 
-func (c *Client) prs(ctx context.Context) ([]decide.PR, error) {
+var closing = regexp.MustCompile(`(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #(\d+)\b`)
+
+func closes(p pr, repo string) []int {
+	var ns []int
+	for _, n := range p.Closing.Nodes {
+		if strings.EqualFold(n.Repository.NameWithOwner, repo) {
+			ns = append(ns, n.Number)
+		}
+	}
+	for _, m := range closing.FindAllStringSubmatch(p.Body, -1) {
+		if n, err := strconv.Atoi(m[1]); err == nil && !slices.Contains(ns, n) {
+			ns = append(ns, n)
+		}
+	}
+	return ns
+}
+
+func (c *Client) prs(ctx context.Context) ([]decide.PR, map[int][]int, error) {
 	var ps []decide.PR
+	links := map[int][]int{}
 	var q struct {
 		Repository struct {
 			PullRequests struct {
@@ -58,20 +86,23 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, error) {
 	}
 	for {
 		if err := c.gql.Query(ctx, &q, vars); err != nil {
-			return ps, err
+			return ps, links, err
 		}
 		for _, p := range q.Repository.PullRequests.Nodes {
 			d, err := toPR(p)
 			if err != nil {
-				return ps, err
+				return ps, links, err
 			}
 			if err := c.stale(ctx, &d); err != nil {
-				return ps, err
+				return ps, links, err
 			}
 			ps = append(ps, d)
+			for _, n := range closes(p, c.owner+"/"+c.name) {
+				links[n] = append(links[n], p.Number)
+			}
 		}
 		if !q.Repository.PullRequests.PageInfo.HasNextPage {
-			return ps, nil
+			return ps, links, nil
 		}
 		vars["cursor"] = githubv4.NewString(q.Repository.PullRequests.PageInfo.EndCursor)
 	}

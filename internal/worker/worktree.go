@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 type Worktrees struct {
@@ -22,6 +23,9 @@ func (w Worktrees) dir() string {
 
 func (w Worktrees) Create(ctx context.Context, key string) (string, error) {
 	if err := w.Remove(ctx, key); err != nil {
+		return "", err
+	}
+	if err := w.exclude(ctx); err != nil {
 		return "", err
 	}
 	if err := git(ctx, w.Checkout, "fetch", "origin", w.Branch); err != nil {
@@ -58,6 +62,31 @@ func (w Worktrees) GC(ctx context.Context, running []string) error {
 	}
 	errs = append(errs, git(ctx, w.Checkout, "worktree", "prune"))
 	return errors.Join(errs...)
+}
+
+func (w Worktrees) exclude(ctx context.Context) error {
+	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--git-common-dir")
+	cmd.Dir = w.Checkout
+	out, err := cmd.Output()
+	if err != nil {
+		return fmt.Errorf("git rev-parse --git-common-dir: %w", err)
+	}
+	dir := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(w.Checkout, dir)
+	}
+	path := filepath.Join(dir, "info", "exclude")
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if slices.Contains(strings.Split(string(data), "\n"), ".ratchet/") {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, append(data, ".ratchet/\n"...), 0o644)
 }
 
 func git(ctx context.Context, dir string, args ...string) error {

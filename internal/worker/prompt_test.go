@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -86,13 +87,13 @@ func TestPromptGolden(t *testing.T) {
 		"pr":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := Prompt("o/r", fixture{})(context.Background(), d)
+			p, err := Prompt("o/r", fixture{})(context.Background(), d)
 			if err != nil {
 				t.Fatal(err)
 			}
 			path := filepath.Join("testdata", "prompt-"+name+".txt")
 			if *update {
-				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+				if err := os.WriteFile(path, []byte(p.Text), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -100,10 +101,22 @@ func TestPromptGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got != string(want) {
-				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			if p.Text != string(want) {
+				t.Errorf("got:\n%s\nwant:\n%s", p.Text, want)
 			}
 		})
+	}
+}
+
+func TestPromptNumbers(t *testing.T) {
+	f := Prompt("o/r", fixture{})
+	p, err := f(context.Background(), decide.Decision{Number: 50, Action: "spawn stack worker"})
+	if err != nil || !reflect.DeepEqual(p.Numbers, []int{50, 51}) {
+		t.Errorf("stack numbers = %v (%v), want [50 51]", p.Numbers, err)
+	}
+	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn PR worker"})
+	if err != nil || !reflect.DeepEqual(p.Numbers, []int{12, 7}) {
+		t.Errorf("pr numbers = %v (%v), want [12 7]", p.Numbers, err)
 	}
 }
 

@@ -1,0 +1,5 @@
+You are a stack worker in o/r. Follow the "Workers" and "Stack worker" sections of AGENTS.md on the default branch.
+
+Parent issue: #50
+Sub-issues to implement: #51, #52
+Last comment seen: 1003. Address comments up to and including it; newer ones are for the next iteration.

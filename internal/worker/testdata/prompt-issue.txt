@@ -1,0 +1,4 @@
+You are an issue worker in o/r. Follow the "Workers" and "Issue worker" sections of AGENTS.md on the default branch.
+
+Issue: #7
+Last comment seen: 1001. Address comments up to and including it; newer ones are for the next iteration.

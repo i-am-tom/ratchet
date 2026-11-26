@@ -1,0 +1,4 @@
+You are an issue worker in o/r. Follow the "Workers" and "Issue worker" sections of AGENTS.md on the default branch.
+
+Issue: #8
+No comments seen yet.

@@ -1,0 +1,4 @@
+You are a discussion worker in o/r. Follow the "Workers" and "Discussion worker" sections of AGENTS.md on the default branch.
+
+Issue: #9
+Last comment seen: 1002. Address comments up to and including it; newer ones are for the next iteration.

@@ -1,0 +1,5 @@
+You are a PR worker in o/r. Follow the "Workers" and "PR worker" sections of AGENTS.md on the default branch.
+
+PR: #12
+Outstanding: CI failed, conflicts, new comment
+Last comment seen: 1004. Address comments up to and including it; newer ones are for the next iteration.

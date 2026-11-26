@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"math"
 	"slices"
 
 	"github.com/i-am-tom/ratchet/internal/worker"
@@ -57,16 +58,24 @@ func (c *Client) IssueContext(ctx context.Context, n int, last int64) (worker.Is
 }
 
 func (c *Client) issueContext(n int, title, author, body string, ns []comment, last int64) (worker.IssueContext, error) {
-	cs, err := toComments(ns)
+	cs, err := c.contextComments(ns, last)
 	if err != nil {
 		return worker.IssueContext{}, err
 	}
-	ic := worker.IssueContext{Number: n, Title: title, Author: author, Body: body}
+	return worker.IssueContext{Number: n, Title: title, Author: author, Body: body, Comments: cs}, nil
+}
+
+func (c *Client) contextComments(ns []comment, last int64) ([]worker.Comment, error) {
+	cs, err := toComments(ns)
+	if err != nil {
+		return nil, err
+	}
+	var out []worker.Comment
 	for _, cm := range cs {
 		if cm.ID > last {
 			continue
 		}
-		ic.Comments = append(ic.Comments, worker.Comment{
+		out = append(out, worker.Comment{
 			ID:        cm.ID,
 			Author:    cm.Author,
 			Body:      cm.Body,
@@ -74,7 +83,88 @@ func (c *Client) issueContext(n int, title, author, body string, ns []comment, l
 			Untrusted: !c.trusted(cm.Author),
 		})
 	}
-	return ic, nil
+	return out, nil
+}
+
+func (c *Client) PRContext(ctx context.Context, n int, last int64) (worker.PRContext, error) {
+	var q struct {
+		Repository struct {
+			PullRequest struct {
+				Number        int
+				Title         string
+				Author        actor
+				Body          string
+				BaseRefName   string
+				HeadRefName   string
+				HeadRefOid    string
+				Comments      struct{ Nodes []comment } `graphql:"comments(last: 100)"`
+				ReviewThreads struct {
+					Nodes []struct {
+						ID         string
+						IsResolved bool
+						Path       string
+						Line       *int
+						Comments   struct{ Nodes []comment } `graphql:"comments(first: 50)"`
+					}
+				} `graphql:"reviewThreads(first: 100)"`
+				ClosingIssuesReferences struct {
+					Nodes []struct {
+						Number   int
+						Title    string
+						Author   actor
+						Body     string
+						Comments struct{ Nodes []comment } `graphql:"comments(last: 100)"`
+					}
+				} `graphql:"closingIssuesReferences(first: 25)"`
+			} `graphql:"pullRequest(number: $number)"`
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	vars := map[string]any{
+		"owner":  githubv4.String(c.owner),
+		"name":   githubv4.String(c.name),
+		"number": githubv4.Int(n),
+	}
+	if err := c.gql.Query(ctx, &q, vars); err != nil {
+		return worker.PRContext{}, err
+	}
+	p := q.Repository.PullRequest
+	pc := worker.PRContext{
+		Number: p.Number,
+		Title:  p.Title,
+		Author: p.Author.Login,
+		Body:   p.Body,
+		Base:   p.BaseRefName,
+		Head:   p.HeadRefName,
+	}
+	var err error
+	if pc.Comments, err = c.contextComments(p.Comments.Nodes, last); err != nil {
+		return worker.PRContext{}, err
+	}
+	for _, t := range p.ReviewThreads.Nodes {
+		if t.IsResolved {
+			continue
+		}
+		cs, err := c.contextComments(t.Comments.Nodes, math.MaxInt64)
+		if err != nil {
+			return worker.PRContext{}, err
+		}
+		tc := worker.ThreadContext{ID: t.ID, Path: t.Path, Comments: cs}
+		if t.Line != nil {
+			tc.Line = *t.Line
+		}
+		pc.Threads = append(pc.Threads, tc)
+	}
+	for _, i := range p.ClosingIssuesReferences.Nodes {
+		ic, err := c.issueContext(i.Number, i.Title, i.Author.Login, i.Body, i.Comments.Nodes, last)
+		if err != nil {
+			return worker.PRContext{}, err
+		}
+		pc.Closes = append(pc.Closes, ic)
+	}
+	if pc.Diff, err = c.diff(ctx, p.BaseRefName, p.HeadRefOid); err != nil {
+		return worker.PRContext{}, err
+	}
+	return pc, nil
 }
 
 func (c *Client) trusted(login string) bool {

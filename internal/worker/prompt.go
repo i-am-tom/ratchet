@@ -25,6 +25,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (stri
 		data := struct {
 			Repo  string
 			Issue *IssueContext
+			PR    *PRContext
 			decide.Decision
 		}{Repo: repo, Decision: d}
 		switch kind {
@@ -34,6 +35,12 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (stri
 				return "", err
 			}
 			data.Issue = &ic
+		case "PR":
+			pc, err := f.PRContext(ctx, d.Number, d.LastComment)
+			if err != nil {
+				return "", err
+			}
+			data.PR = &pc
 		}
 		var b strings.Builder
 		err := templates.ExecuteTemplate(&b, strings.ToLower(kind)+".tmpl", data)

@@ -1,0 +1,51 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "number": 12,
+        "title": "Fix the widget",
+        "author": {"login": "intern-beef"},
+        "body": "Closes #7",
+        "baseRefName": "main",
+        "headRefName": "claude/issue-7-widget",
+        "headRefOid": "abc123",
+        "comments": {"nodes": [
+          {"fullDatabaseId": "1004", "author": {"login": "owner"}, "body": "Fix this.", "createdAt": "2026-11-02T10:00:00Z"},
+          {"fullDatabaseId": "1011", "author": {"login": "owner"}, "body": "Too new.", "createdAt": "2026-11-03T10:00:00Z"}
+        ]},
+        "reviewThreads": {"nodes": [
+          {
+            "id": "RT_resolved",
+            "isResolved": true,
+            "path": "b.go",
+            "line": 1,
+            "comments": {"nodes": [
+              {"fullDatabaseId": "1999", "author": {"login": "owner"}, "body": "Done already.", "createdAt": "2026-11-01T09:00:00Z"}
+            ]}
+          },
+          {
+            "id": "RT_open",
+            "isResolved": false,
+            "path": "a.go",
+            "line": 3,
+            "comments": {"nodes": [
+              {"fullDatabaseId": "2000", "author": {"login": "rando"}, "body": "Rename it.", "createdAt": "2026-11-02T11:00:00Z"},
+              {"fullDatabaseId": "2001", "author": {"login": "owner"}, "body": "Agreed.", "createdAt": "2026-11-03T11:00:00Z"}
+            ]}
+          }
+        ]},
+        "closingIssuesReferences": {"nodes": [
+          {
+            "number": 7,
+            "title": "Widget is broken",
+            "author": {"login": "owner"},
+            "body": "Fix it.",
+            "comments": {"nodes": [
+              {"fullDatabaseId": "1000", "author": {"login": "owner"}, "body": "Please.", "createdAt": "2026-11-01T10:00:00Z"}
+            ]}
+          }
+        ]}
+      }
+    }
+  }
+}

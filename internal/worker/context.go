@@ -22,6 +22,27 @@ type IssueContext struct {
 	SubIssues []IssueContext
 }
 
+type ThreadContext struct {
+	ID       string
+	Path     string
+	Line     int
+	Comments []Comment
+}
+
+type PRContext struct {
+	Number   int
+	Title    string
+	Author   string
+	Body     string
+	Base     string
+	Head     string
+	Diff     string
+	Comments []Comment
+	Threads  []ThreadContext
+	Closes   []IssueContext
+}
+
 type Fetcher interface {
 	IssueContext(ctx context.Context, n int, last int64) (IssueContext, error)
+	PRContext(ctx context.Context, n int, last int64) (PRContext, error)
 }

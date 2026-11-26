@@ -1,0 +1,25 @@
+# A worker-running skip on an approved PR carries the approval unless the diff changed since
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: pending
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: pending
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        diff_changed: true
+running:
+  prs: [1, 2]

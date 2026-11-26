@@ -1,0 +1,24 @@
+# A stack-worker-running skip on an approved PR carries the approval
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+  - number: 2
+    author: owner
+    prs: [10]
+prs:
+  - number: 10
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+running:
+  stacks: [1]

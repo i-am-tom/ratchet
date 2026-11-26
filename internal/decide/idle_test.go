@@ -24,7 +24,6 @@ func TestIdleReasons(t *testing.T) {
 		"stack busy (#2)":                    false,
 		"approved, waiting for CI":           false,
 		"approved, waiting for mergeability": false,
-		"waiting for retarget":               false,
 		"waiting for #2 to retarget":         false,
 		"something new":                      false,
 	} {

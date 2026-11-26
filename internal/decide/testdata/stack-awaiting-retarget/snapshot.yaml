@@ -1,4 +1,4 @@
-# A merged bottom layer's branch is kept, and the reviewed next layer waits, until GitHub retargets that layer
+# A merged bottom layer's branch is kept while the next layer still targets it, and that layer is retargeted to the merged layer's base
 bot: ratchet-bot
 owner: owner
 prs:
@@ -14,4 +14,5 @@ prs:
 merged:
   - number: 1
     author: ratchet-bot
+    base: main
     head: a

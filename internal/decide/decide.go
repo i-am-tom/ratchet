@@ -246,6 +246,8 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return skip(fmt.Sprintf("stack worker running on #%d", n))
 	case slices.Contains(r.PRs, p.Number):
 		return skip("worker running")
+	case s.mergedBase(p) != "":
+		return Decision{Action: "retarget", Detail: s.mergedBase(p)}
 	}
 	if why := s.outstanding(p); len(why) > 0 {
 		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", ")}
@@ -264,8 +266,6 @@ func pr(s Snapshot, r Running, p PR) Decision {
 			return skip("approved, waiting for mergeability")
 		case b >= 0:
 			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
-		case s.mergedInto(p):
-			return skip("waiting for retarget")
 		case s.above(p) >= 0:
 			return Decision{Action: "merge stacked"}
 		}
@@ -347,13 +347,13 @@ func (s Snapshot) above(p PR) int {
 	return -1
 }
 
-func (s Snapshot) mergedInto(p PR) bool {
+func (s Snapshot) mergedBase(p PR) string {
 	for _, q := range s.Merged {
 		if q.Head == p.Base {
-			return true
+			return q.Base
 		}
 	}
-	return false
+	return ""
 }
 
 func (s Snapshot) LatestReview(p PR) Review {

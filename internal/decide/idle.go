@@ -20,7 +20,6 @@ var reasons = map[string]bool{
 	"stack busy (#N)":                    false,
 	"approved, waiting for CI":           false,
 	"approved, waiting for mergeability": false,
-	"waiting for retarget":               false,
 	"waiting for #N to retarget":         false,
 }
 

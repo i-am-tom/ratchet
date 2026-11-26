@@ -114,7 +114,9 @@ func wait(t *testing.T, s *Spawner) {
 
 func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	w, head := setup(t)
-	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo $GH_TOKEN; exit 1"}, "tok", 2, prompt, &poster{})
+	t.Setenv("GH_TOKEN", "ambient")
+	t.Setenv("GITHUB_TOKEN", "ambient")
+	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo \"${GH_TOKEN:-unset}${GITHUB_TOKEN:-unset}\"; exit 1"}, 2, prompt, &poster{})
 	s.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
 	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker", State: "comment 1"}
 	if err := s.Spawn(context.Background(), d); err != nil {
@@ -139,7 +141,7 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != 5 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "tok" || lines[4] != "ratchet: exit status 1" {
+	if len(lines) != 5 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "unsetunset" || lines[4] != "ratchet: exit status 1" {
 		t.Fatalf("log:\n%s", out)
 	}
 	if exists(lines[2]) {
@@ -150,7 +152,7 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 func TestSpawnCapsParallelism(t *testing.T) {
 	w, _ := setup(t)
 	release := filepath.Join(t.TempDir(), "release")
-	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, prompt, &poster{})
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, 2, prompt, &poster{})
 	ctx := context.Background()
 	for _, d := range []decide.Decision{
 		{Number: 1, Action: "spawn issue worker"},
@@ -189,7 +191,7 @@ func TestSpawnCapsParallelism(t *testing.T) {
 func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	w, _ := setup(t)
 	release := filepath.Join(t.TempDir(), "release")
-	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, Prompt("o/r", fixture{}), &poster{})
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, 2, Prompt("o/r", fixture{}), &poster{})
 	ctx := context.Background()
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn discussion worker"}); err != nil {
 		t.Fatal(err)
@@ -221,7 +223,7 @@ const writeOut = `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"comments":[
 func TestSpawnPostsOutput(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", writeOut}, "", 2, prompt, p)
+	s := New(w, []string{"sh", "-c", writeOut}, 2, prompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +238,7 @@ func TestSpawnAppliesIssueEdits(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
 	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"issue_body":"Updated.","sub_issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}],"comments":[{"number":7,"body":"Decomposed."}]}' > .ratchet/out.json`
-	s := New(w, []string{"sh", "-c", script}, "", 2, prompt, p)
+	s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +266,7 @@ func TestSpawnPostsNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, _ := setup(t)
 			p := &poster{}
-			s := New(w, []string{"sh", "-c", script}, "", 2, prompt, p)
+			s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
 			if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 				t.Fatal(err)
 			}
@@ -292,7 +294,7 @@ func originOf(w Worktrees) string {
 func TestShipCommitsPushesAndOpensPR(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo noise; echo 'Add the thing'"}, "", 2, issuePrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo noise; echo 'Add the thing'"}, 2, issuePrompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +319,7 @@ func TestShipPushesNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, _ := setup(t)
 			p := &poster{}
-			s := New(w, []string{"sh", "-c", script}, "", 2, issuePrompt, p)
+			s := New(w, []string{"sh", "-c", script}, 2, issuePrompt, p)
 			if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 				t.Fatal(err)
 			}
@@ -354,7 +356,7 @@ func TestShipPushesRebasedPRBranch(t *testing.T) {
 		}, nil
 	}
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat > /dev/null"}, "", 2, prPrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null"}, 2, prPrompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -368,10 +370,50 @@ func TestShipPushesRebasedPRBranch(t *testing.T) {
 	}
 }
 
+func TestShipFinishesResolvedRebase(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	write := func(content string) {
+		if err := os.WriteFile(filepath.Join(up, "file.txt"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(t, up, "git", "add", ".")
+	}
+	write("main version\n")
+	commit(t, up, "main change")
+	run(t, up, "git", "push", "-q", "origin", "main")
+	head := run(t, up, "git", "rev-parse", "HEAD")
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	write("feat version\n")
+	commit(t, up, "feat change")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number},
+			Spec:    Spec{Head: "feat", Base: "main"},
+			Title:   "Fix the thing",
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; printf 'resolved\\n' > file.txt"}, 2, prPrompt, &poster{})
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	origin := originOf(w)
+	if got := run(t, origin, "git", "rev-parse", "feat~1"); got != head {
+		t.Errorf("feat~1 = %s, want %s (rebase not finished and pushed)", got, head)
+	}
+	if got := run(t, origin, "git", "show", "feat:file.txt"); got != "resolved" {
+		t.Errorf("file.txt = %q", got)
+	}
+}
+
 func TestShipCommitFallsBackToTitle(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go"}, "", 2, issuePrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go"}, 2, issuePrompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +465,7 @@ func TestStackRunsLayersAndSubmits(t *testing.T) {
 	ghLog := fakeGH(t)
 	w, _ := setup(t)
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, "", 2, stackPrompt(nil), p)
+	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, 2, stackPrompt(nil), p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +492,7 @@ func TestStackAdoptsExistingBranches(t *testing.T) {
 	run(t, w.Checkout, "git", "branch", "claude/issue-49-base", "origin/main")
 	run(t, w.Checkout, "git", "branch", "claude/issue-50-next", "origin/main")
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, "", 2, stackPrompt([]string{"claude/issue-49-base", "claude/issue-50-next"}), p)
+	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, 2, stackPrompt([]string{"claude/issue-49-base", "claude/issue-50-next"}), p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +513,7 @@ func TestStackStopsAfterFailedLayer(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
 	script := "cat > /dev/null; if [ -e once ]; then exit 1; fi; touch once; echo 'Implement the layer'"
-	s := New(w, []string{"sh", "-c", script}, "", 2, stackPrompt(nil), p)
+	s := New(w, []string{"sh", "-c", script}, 2, stackPrompt(nil), p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +549,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 		}, nil
 	}
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Fix it'"}, "", 2, prPrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Fix it'"}, 2, prPrompt, p)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -528,7 +570,7 @@ func TestCheck(t *testing.T) {
 		{[]string{"false"}, false},
 	} {
 		w, _ := setup(t)
-		err := New(w, tc.command, "", 1, prompt, &poster{}).Check(context.Background())
+		err := New(w, tc.command, 1, prompt, &poster{}).Check(context.Background())
 		if (err == nil) != tc.ok {
 			t.Errorf("%q: err = %v", tc.command, err)
 		}
@@ -543,7 +585,7 @@ func TestCheck(t *testing.T) {
 
 func TestSpawnKeepsEveryRunsLog(t *testing.T) {
 	w, _ := setup(t)
-	s := New(w, []string{"sh", "-c", `cat; exit "$(ls "$0" | wc -l)"`, filepath.Join(w.Checkout, ".ratchet", "logs")}, "", 2, prompt, &poster{})
+	s := New(w, []string{"sh", "-c", `cat; exit "$(ls "$0" | wc -l)"`, filepath.Join(w.Checkout, ".ratchet", "logs")}, 2, prompt, &poster{})
 	var stderr bytes.Buffer
 	s.Stderr = &stderr
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -571,7 +613,7 @@ func TestSpawnKeepsEveryRunsLog(t *testing.T) {
 
 func TestSpawnDeletesLogOfSuccessfulRun(t *testing.T) {
 	w, _ := setup(t)
-	s := New(w, []string{"sh", "-c", "cat"}, "", 2, prompt, &poster{})
+	s := New(w, []string{"sh", "-c", "cat"}, 2, prompt, &poster{})
 	var stderr bytes.Buffer
 	s.Stderr = &stderr
 	s.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }

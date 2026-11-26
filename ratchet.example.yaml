@@ -5,5 +5,5 @@ checkout: .
 forward: true
 forward_user: i-am-tom
 worker:
-  command: [claude, -p, --allowedTools, "Bash(git:*) Bash(gh:*) Bash(go:*) Edit Write Read"]
+  command: [claude, -p, --allowedTools, "Bash(go:*) Edit Write Read"]
   max_parallel: 4

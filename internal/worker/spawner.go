@@ -38,7 +38,6 @@ type Spawner struct {
 
 	worktrees   Worktrees
 	command     []string
-	token       string
 	maxParallel int
 	prompt      func(context.Context, decide.Decision) (Prompted, error)
 	poster      Poster
@@ -47,14 +46,13 @@ type Spawner struct {
 	failed      map[string]decide.Failed
 }
 
-func New(w Worktrees, command []string, token string, maxParallel int, prompt func(context.Context, decide.Decision) (Prompted, error), poster Poster) *Spawner {
+func New(w Worktrees, command []string, maxParallel int, prompt func(context.Context, decide.Decision) (Prompted, error), poster Poster) *Spawner {
 	return &Spawner{
 		Exited:      make(chan struct{}, 1),
 		Now:         time.Now,
 		Stderr:      os.Stderr,
 		worktrees:   w,
 		command:     command,
-		token:       token,
 		maxParallel: maxParallel,
 		prompt:      prompt,
 		poster:      poster,
@@ -338,6 +336,11 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	if p.Spec.Branch == "" && p.Spec.Head == "" {
 		return nil
 	}
+	if p.Spec.Head != "" {
+		if err := finishRebase(ctx, dir); err != nil {
+			return err
+		}
+	}
 	committed, err := s.commit(ctx, dir, logPath, p.Title)
 	if err != nil {
 		return err
@@ -369,6 +372,31 @@ func (s *Spawner) commit(ctx context.Context, dir, logPath, title string) (bool,
 	return true, git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "commit", "-m", msg)
 }
 
+func finishRebase(ctx context.Context, dir string) error {
+	for rebasing(ctx, dir) {
+		if err := git(ctx, dir, "add", "-A"); err != nil {
+			return err
+		}
+		if err := git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "-c", "core.editor=true", "rebase", "--continue"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func rebasing(ctx context.Context, dir string) bool {
+	paths, err := gitLines(ctx, dir, "rev-parse", "--git-path", "rebase-merge")
+	if err != nil || len(paths) == 0 {
+		return false
+	}
+	path := paths[0]
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	_, err = os.Stat(path)
+	return err == nil
+}
+
 func subject(logPath, fallback string) string {
 	data, err := os.ReadFile(logPath)
 	if err != nil {
@@ -387,7 +415,9 @@ func (s *Spawner) cmd(ctx context.Context, dir, prompt string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, s.command[0], s.command[1:]...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(prompt)
-	cmd.Env = append(os.Environ(), "GH_TOKEN="+s.token)
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(e string) bool {
+		return strings.HasPrefix(e, "GH_TOKEN=") || strings.HasPrefix(e, "GITHUB_TOKEN=")
+	})
 	return cmd
 }
 

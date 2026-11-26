@@ -47,13 +47,21 @@ func (f *fake) DeleteBranch(_ context.Context, branch string) error {
 	return f.record("delete branch " + branch)
 }
 
+func (f *fake) RequestReReview(_ context.Context, pr int, review int64, from, to string) error {
+	return f.record(fmt.Sprintf("request re-review #%d %d %s..%s", pr, review, from, to))
+}
+
 func (f *fake) Running() decide.Running { return f.running }
 
 func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 	return f.record(fmt.Sprintf("%s #%d", d.Action, d.Number))
 }
 
-var snap = decide.Snapshot{PRs: []decide.PR{{Number: 7, SHA: "aaa"}, {Number: 8, SHA: "bbb"}}}
+var snap = decide.Snapshot{Owner: "owner", PRs: []decide.PR{
+	{Number: 7, SHA: "aaa"},
+	{Number: 8, SHA: "bbb"},
+	{Number: 12, SHA: "ddd", Reviews: []decide.Review{{ID: 99, Commit: "ccc", Author: "owner", State: "APPROVED", DiffChanged: true}}},
+}}
 
 var decisions = []decide.Decision{
 	{Kind: "issue", Number: 1, Action: "spawn issue worker", LastComment: 11},
@@ -65,6 +73,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 9, Action: "mark ready"},
 	{Kind: "pr", Number: 10, Action: "spawn PR worker", Detail: "CI failed"},
 	{Kind: "pr", Number: 11, Action: "delete branch", Detail: "claude/a"},
+	{Kind: "pr", Number: 12, Action: "request re-review"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -82,6 +91,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"mark ready #9",
 		"spawn PR worker #10",
 		"delete branch claude/a",
+		"request re-review #12 99 ccc..ddd",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -96,6 +106,7 @@ pr     #8      -     merge stacked               done
 pr     #9      -     mark ready                  done
 pr     #10     -     spawn PR worker: CI failed  done
 pr     #11     -     delete branch: claude/a     done
+pr     #12     -     request re-review           done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

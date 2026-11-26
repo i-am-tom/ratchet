@@ -18,6 +18,7 @@ type Adapter interface {
 	MergeStacked(ctx context.Context, pr int, sha string) error
 	CloseParent(ctx context.Context, issue int, summary string) error
 	DeleteBranch(ctx context.Context, branch string) error
+	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
 }
 
 type Spawner interface {
@@ -61,9 +62,13 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 	case d.Action == "mark ready":
 		return a.MarkReady(ctx, d.Number)
 	case d.Action == "merge":
-		return a.Merge(ctx, d.Number, sha(snap, d.Number))
+		return a.Merge(ctx, d.Number, find(snap, d.Number).SHA)
 	case d.Action == "merge stacked":
-		return a.MergeStacked(ctx, d.Number, sha(snap, d.Number))
+		return a.MergeStacked(ctx, d.Number, find(snap, d.Number).SHA)
+	case d.Action == "request re-review":
+		p := find(snap, d.Number)
+		v := snap.LatestReview(p)
+		return a.RequestReReview(ctx, d.Number, v.ID, v.Commit, p.SHA)
 	case d.Action == "close parent":
 		return a.CloseParent(ctx, d.Number, d.Detail)
 	case d.Action == "delete branch":
@@ -72,13 +77,13 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 	return fmt.Errorf("unknown action %q", d.Action)
 }
 
-func sha(snap decide.Snapshot, n int) string {
+func find(snap decide.Snapshot, n int) decide.PR {
 	for _, p := range snap.PRs {
 		if p.Number == n {
-			return p.SHA
+			return p
 		}
 	}
-	return ""
+	return decide.PR{}
 }
 
 func report(w io.Writer, ds []decide.Decision, results []string) {

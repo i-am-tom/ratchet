@@ -14,8 +14,8 @@
             "mergeable": "UNKNOWN",
             "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "PENDING"}}}]},
             "reviews": {"nodes": [
-              {"author": {"login": "owner"}, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-03T09:00:00Z"},
-              {"author": {"login": "intern-beef"}, "state": "PENDING", "submittedAt": null}
+              {"fullDatabaseId": "502", "author": {"login": "owner"}, "state": "CHANGES_REQUESTED", "submittedAt": "2026-11-03T09:00:00Z", "commit": {"oid": "0000000000000000000000000000000000000000"}},
+              {"fullDatabaseId": "503", "author": {"login": "intern-beef"}, "state": "PENDING", "submittedAt": null, "commit": null}
             ]},
             "comments": {"nodes": []},
             "reviewThreads": {"nodes": [

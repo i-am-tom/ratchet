@@ -7,32 +7,65 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 func (c *Client) do(ctx context.Context, method, path string, body any) error {
+	_, err := c.send(ctx, method, path, "application/vnd.github+json", body)
+	return err
+}
+
+func (c *Client) send(ctx context.Context, method, path, accept string, body any) ([]byte, error) {
 	var r io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		r = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.rest+path, r)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Accept", accept)
 	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("%s %s: %s: %s", method, path, resp.Status, data)
+	}
+	return data, err
+}
+
+func (c *Client) diff(ctx context.Context, base, sha string) (string, error) {
+	b, err := c.send(ctx, http.MethodGet, "/compare/"+base+"..."+sha, "application/vnd.github.diff", nil)
+	var keep []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if !strings.HasPrefix(l, "index ") && !strings.HasPrefix(l, "@@") {
+			keep = append(keep, l)
+		}
+	}
+	return strings.Join(keep, "\n"), err
+}
+
+func (c *Client) RequestReReview(ctx context.Context, n int, review int64, from, to string) error {
+	err := c.do(ctx, http.MethodPut, fmt.Sprintf("/pulls/%d/reviews/%d/dismissals", n, review), map[string]string{
+		"event":   "DISMISS",
+		"message": "The diff changed since this approval.",
+	})
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		msg, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("%s %s: %s: %s", method, path, resp.Status, msg)
+	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/pulls/%d/requested_reviewers", n), map[string][]string{"reviewers": {c.Owner}})
+	if err != nil {
+		return err
 	}
-	return nil
+	body := fmt.Sprintf("The diff changed after your approval (%s...%s), so I dismissed it and re-requested your review.%s", from, to, c.footer)
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), map[string]string{"body": body})
 }
 
 func (c *Client) MergeStacked(ctx context.Context, n int, sha string) error {

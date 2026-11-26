@@ -40,7 +40,7 @@ func New(w Worktrees, command []string, maxParallel int, prompt func(decide.Deci
 
 func key(d decide.Decision) (string, error) {
 	switch d.Action {
-	case "spawn issue worker":
+	case "spawn issue worker", "spawn discussion worker":
 		return fmt.Sprintf("issue-%d", d.Number), nil
 	case "spawn stack worker":
 		return fmt.Sprintf("stack-%d", d.Number), nil
@@ -56,7 +56,7 @@ func (s *Spawner) Running() decide.Running {
 	var r decide.Running
 	for _, d := range s.running {
 		switch d.Action {
-		case "spawn issue worker":
+		case "spawn issue worker", "spawn discussion worker":
 			r.Issues = append(r.Issues, d.Number)
 		case "spawn stack worker":
 			r.Stacks = append(r.Stacks, d.Number)

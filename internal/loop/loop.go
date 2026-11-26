@@ -18,6 +18,7 @@ type Adapter interface {
 	MergeStacked(ctx context.Context, pr int, sha string) error
 	CloseParent(ctx context.Context, issue int, summary string) error
 	DeleteBranch(ctx context.Context, branch string) error
+	Retarget(ctx context.Context, pr int, base string) error
 	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
 }
 
@@ -99,6 +100,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.CloseParent(ctx, d.Number, d.Detail)
 	case d.Action == "delete branch":
 		return a.DeleteBranch(ctx, d.Detail)
+	case d.Action == "retarget":
+		return a.Retarget(ctx, d.Number, d.Detail)
 	}
 	return fmt.Errorf("unknown action %q", d.Action)
 }

@@ -165,6 +165,7 @@ func (c *Client) merged(ctx context.Context) ([]decide.PR, error) {
 				Nodes []struct {
 					Number      int
 					Author      actor
+					BaseRefName string
 					HeadRefName string
 					HeadRef     *struct{ Name string }
 				}
@@ -178,7 +179,7 @@ func (c *Client) merged(ctx context.Context) ([]decide.PR, error) {
 	var ps []decide.PR
 	for _, p := range q.Repository.PullRequests.Nodes {
 		if p.HeadRef != nil {
-			ps = append(ps, decide.PR{Number: p.Number, Author: p.Author.Login, Head: p.HeadRefName})
+			ps = append(ps, decide.PR{Number: p.Number, Author: p.Author.Login, Base: p.BaseRefName, Head: p.HeadRefName})
 		}
 	}
 	return ps, nil

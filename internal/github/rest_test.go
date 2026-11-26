@@ -22,9 +22,14 @@ func TestDeleteBranch(t *testing.T) {
 	expect(t, bodies, []string{`DELETE /repos/acme/widgets/git/refs/heads/claude/issue-1-bottom `})
 }
 
+func TestRetarget(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.Retarget(context.Background(), 8, "main") }, "mutation.json")
+	expect(t, bodies, []string{`PATCH /repos/acme/widgets/pulls/8 `, `{"base":"main"}`})
+}
+
 func TestSnapshotMerged(t *testing.T) {
 	s, bodies := snapshot(t, "issues_none.json", "prs_none.json", "merged.json")
-	want := []decide.PR{{Number: 20, Author: "intern-beef", Head: "claude/issue-1-bottom"}}
+	want := []decide.PR{{Number: 20, Author: "intern-beef", Base: "main", Head: "claude/issue-1-bottom"}}
 	if !reflect.DeepEqual(s.Merged, want) {
 		t.Errorf("got %+v, want %+v", s.Merged, want)
 	}

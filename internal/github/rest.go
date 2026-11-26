@@ -79,3 +79,7 @@ func (c *Client) MergeStacked(ctx context.Context, n int, sha string) error {
 func (c *Client) DeleteBranch(ctx context.Context, branch string) error {
 	return c.do(ctx, http.MethodDelete, "/git/refs/heads/"+branch, nil)
 }
+
+func (c *Client) Retarget(ctx context.Context, n int, base string) error {
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"base": base})
+}

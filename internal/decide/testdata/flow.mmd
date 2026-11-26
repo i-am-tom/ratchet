@@ -1,0 +1,160 @@
+flowchart TD
+  subgraph issue
+    issue_start([issue])
+    issue0("Decision{Action: #quot;spawn issue worker#quot;}")
+    issue1("skip(#quot;worker running#quot;)")
+    issue2{"slices.Contains(r.Issues, i.Number)"}
+    issue2 -->|yes| issue1
+    issue2 -->|no| issue0
+    issue3("skip(#quot;waiting on answer#quot;)")
+    issue4{"s.last(i.Comments).Author == s.Bot"}
+    issue4 -->|yes| issue3
+    issue4 -->|no| issue2
+    issue5("s.discuss(r, i, skip(#quot;awaiting sign-off#quot;))")
+    issue6{"s.awaitingSignOff(i)"}
+    issue6 -->|yes| issue5
+    issue6 -->|no| issue4
+    issue7("s.discuss(r, i, skip(fmt.Sprintf(#quot;blocked by #%d#quot;, i.BlockedBy[0])))")
+    issue8{"len(i.BlockedBy) #gt; 0"}
+    issue8 -->|yes| issue7
+    issue8 -->|no| issue6
+    issue9("skip(#quot;untrusted author#quot;)")
+    issue10{"!s.trusted(i.Author) #amp;#amp; i.Author != s.Bot"}
+    issue10 -->|yes| issue9
+    issue10 -->|no| issue8
+    issue11("skip(fmt.Sprintf(#quot;has PR #%d#quot;, i.PRs[0]))")
+    issue12{"len(i.PRs) #gt; 0"}
+    issue12 -->|yes| issue11
+    issue12 -->|no| issue10
+    issue13("parent(s, r, i)")
+    issue14{"len(i.SubIssues) #gt; 0 #amp;#amp; len(i.BlockedBy) == 0"}
+    issue14 -->|yes| issue13
+    issue14 -->|no| issue12
+    issue15("s.discuss(r, i, d)")
+    issue16("d")
+    issue17{"len(i.PRs) #gt; 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == #quot;spawn stack worker#quot; #amp;#amp; !s.awaitingSignOff(i)"}
+    issue17 -->|yes| issue16
+    issue17 -->|no| issue15
+    issue18["d := skip(fmt.Sprintf(#quot;part of #%d#quot;, p))"]
+    issue18 --> issue17
+    issue19{"p != 0"}
+    issue19 -->|yes| issue18
+    issue19 -->|no| issue14
+    issue20["p := s.parentOf(i.Number)"]
+    issue20 --> issue19
+    issue_start --> issue20
+  end
+  subgraph discuss
+    discuss_start([discuss])
+    discuss0("Decision{Action: #quot;spawn discussion worker#quot;}")
+    discuss1("skip(#quot;worker running#quot;)")
+    discuss2{"slices.Contains(r.Issues, i.Number)"}
+    discuss2 -->|yes| discuss1
+    discuss2 -->|no| discuss0
+    discuss3("d")
+    discuss4{"c.Author == #quot;#quot; || c.Author != s.Owner"}
+    discuss4 -->|yes| discuss3
+    discuss4 -->|no| discuss2
+    discuss5["c := s.last(i.Comments)"]
+    discuss5 --> discuss4
+    discuss_start --> discuss5
+  end
+  subgraph parent
+    parent_start([parent])
+    parent0("Decision{Action: #quot;spawn stack worker#quot;, Detail: strings.Join(todo, #quot;, #quot;)}")
+    parent1("s.discuss(r, i, skip(#quot;sub-issues awaiting sign-off#quot;))")
+    parent2{"len(todo) == 0"}
+    parent2 -->|yes| parent1
+    parent2 -->|no| parent0
+    parent3("skip(#quot;sub-issues in review#quot;)")
+    parent4{"len(todo) == 0 #amp;#amp; len(unsigned) == 0"}
+    parent4 -->|yes| parent3
+    parent4 -->|no| parent2
+    parent5("skip(#quot;worker running on #quot; + strings.Join(busy, #quot;, #quot;))")
+    parent6{"len(busy) #gt; 0"}
+    parent6 -->|yes| parent5
+    parent6 -->|no| parent4
+    parent7("skip(#quot;stack worker running#quot;)")
+    parent8{"slices.Contains(r.Stacks, i.Number)"}
+    parent8 -->|yes| parent7
+    parent8 -->|no| parent6
+    parent9("Decision{Action: #quot;close parent#quot;, Detail: strings.Join(all, #quot;, #quot;)}")
+    parent10{"len(open) == 0"}
+    parent10 -->|yes| parent9
+    parent10 -->|no| parent8
+    parent11("skip(#quot;untrusted author#quot;)")
+    parent12{"!s.trusted(i.Author) #amp;#amp; i.Author != s.Bot"}
+    parent12 -->|yes| parent11
+    parent12 -->|no| parent10
+    parent13["for _, sub := range i.SubIssues { }"]
+    parent13 --> parent12
+    parent14["busy = append(busy, fmt.Sprintf(#quot;#%d#quot;, i.Number))"]
+    parent14 --> parent13
+    parent15{"slices.Contains(r.Issues, i.Number)"}
+    parent15 -->|yes| parent14
+    parent15 -->|no| parent13
+    parent16["var all, open, todo, unsigned, busy []string"]
+    parent16 --> parent15
+    parent_start --> parent16
+  end
+  subgraph pr
+    pr_start([pr])
+    pr0("skip(#quot;awaiting review#quot;)")
+    pr1("Decision{Action: #quot;merge#quot;}")
+    pr2("Decision{Action: #quot;merge stacked#quot;}")
+    pr3{"s.above(p) #gt;= 0"}
+    pr3 -->|yes| pr2
+    pr3 -->|no| pr1
+    pr4("skip(#quot;waiting for retarget#quot;)")
+    pr5{"s.mergedInto(p)"}
+    pr5 -->|yes| pr4
+    pr5 -->|no| pr3
+    pr6("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
+    pr7{"b #gt;= 0"}
+    pr7 -->|yes| pr6
+    pr7 -->|no| pr5
+    pr8("skip(#quot;approved, waiting for mergeability#quot;)")
+    pr9{"p.Mergeable != #quot;yes#quot;"}
+    pr9 -->|yes| pr8
+    pr9 -->|no| pr7
+    pr10("skip(#quot;approved, waiting for CI#quot;)")
+    pr11{"p.CI != #quot;success#quot;"}
+    pr11 -->|yes| pr10
+    pr11 -->|no| pr9
+    pr12["b := s.below(p)"]
+    pr12 --> pr11
+    pr13{"s.approved(p)"}
+    pr13 -->|yes| pr12
+    pr13 -->|no| pr0
+    pr14("Decision{Action: #quot;request re-review#quot;}")
+    pr15{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr15 -->|yes| pr14
+    pr15 -->|no| pr13
+    pr16["v := s.LatestReview(p)"]
+    pr16 --> pr15
+    pr17("Decision{Action: #quot;mark ready#quot;}")
+    pr18{"p.Draft #amp;#amp; p.CI == #quot;success#quot;"}
+    pr18 -->|yes| pr17
+    pr18 -->|no| pr16
+    pr19("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;)}")
+    pr20{"len(why) #gt; 0"}
+    pr20 -->|yes| pr19
+    pr20 -->|no| pr18
+    pr21["why := s.outstanding(p)"]
+    pr21 --> pr20
+    pr22("skip(#quot;worker running#quot;)")
+    pr23{"slices.Contains(r.PRs, p.Number)"}
+    pr23 -->|yes| pr22
+    pr23 -->|no| pr21
+    pr24("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
+    pr25{"n != 0"}
+    pr25 -->|yes| pr24
+    pr25 -->|no| pr23
+    pr26("skip(#quot;untrusted author#quot;)")
+    pr27{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr27 -->|yes| pr26
+    pr27 -->|no| pr25
+    pr28["n := s.stackOf(r, p.Number)"]
+    pr28 --> pr27
+    pr_start --> pr28
+  end

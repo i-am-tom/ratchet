@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNoSubcommand(t *testing.T) {
@@ -29,6 +30,7 @@ const spawnable = `{"number":1,"author":{"login":"owner"},"body":"Do it","commen
 func fakeGitHub(t *testing.T, issues string) string {
 	responses := map[string]string{
 		"viewer":                      `{"data":{"viewer":{"login":"intern-beef"}}}`,
+		"issue(number:":               `{"data":{"repository":{"issue":{"number":1,"title":"Do it","author":{"login":"owner"},"body":"Do it","comments":{"nodes":[]},"subIssues":{"nodes":[]}}}}}`,
 		"issues(states: OPEN":         `{"data":{"repository":{"issues":{"pageInfo":{"hasNextPage":false},"nodes":[` + issues + `]}}}}`,
 		"pullRequests(states: OPEN":   `{"data":{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}`,
 		"pullRequests(states: MERGED": `{"data":{"repository":{"pullRequests":{"nodes":[]}}}}`,
@@ -101,6 +103,33 @@ func TestRunUntilIdleExits(t *testing.T) {
 	args := []string{"run", "--config", writeConfig(t, readCheck), "--until-idle"}
 	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+}
+
+func TestRunDrainsWorkers(t *testing.T) {
+	started := filepath.Join(t.TempDir(), "started")
+	command := `[sh, -c, "cat >/dev/null; cat check 2>/dev/null && exit 0; touch ` + started + `; sleep 0.2"]`
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for range 1000 {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	var stdout, stderr bytes.Buffer
+	args := []string{"run", "--config", writeConfig(t, command)}
+	if code := run(ctx, args, fakeGitHub(t, spawnable), &stdout, &stderr); code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "waiting for running workers") {
+		t.Errorf("stderr = %q, want drain notice", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "issue-1 exit status 0") {
+		t.Errorf("stderr = %q, want drained worker exit", stderr.String())
 	}
 }
 

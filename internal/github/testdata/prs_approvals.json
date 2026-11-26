@@ -33,6 +33,21 @@
             ]},
             "comments": {"nodes": []},
             "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 32,
+            "author": {"login": "intern-beef"},
+            "isDraft": false,
+            "baseRefName": "claude/issue-29-lower",
+            "headRefName": "claude/issue-32-orphaned",
+            "headRefOid": "3232323232323232323232323232323232323232",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+            "reviews": {"nodes": [
+              {"fullDatabaseId": "603", "author": {"login": "owner"}, "state": "APPROVED", "submittedAt": "2026-11-04T11:00:00Z", "commit": {"oid": "3200000000000000000000000000000000000000"}}
+            ]},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
           }
         ]
       }

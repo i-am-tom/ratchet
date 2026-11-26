@@ -185,6 +185,15 @@ func (c *Client) ownDiff(ctx context.Context, n int, oid string) (string, error)
 					} `graphql:"history(first: 100)"`
 				} `graphql:"... on Commit"`
 			} `graphql:"object(oid: $oid)"`
+			DefaultBranchRef struct {
+				Target struct {
+					Commit struct {
+						History struct {
+							Nodes []struct{ Oid string }
+						} `graphql:"history(first: 100)"`
+					} `graphql:"... on Commit"`
+				}
+			}
 		} `graphql:"repository(owner: $owner, name: $name)"`
 	}
 	vars := map[string]any{
@@ -195,8 +204,12 @@ func (c *Client) ownDiff(ctx context.Context, n int, oid string) (string, error)
 	if err := c.gql.Query(ctx, &q, vars); err != nil {
 		return "", err
 	}
+	merged := map[string]bool{}
+	for _, node := range q.Repository.DefaultBranchRef.Target.Commit.History.Nodes {
+		merged[node.Oid] = true
+	}
 	for _, node := range q.Repository.Object.Commit.History.Nodes {
-		own := false
+		own := len(node.AssociatedPullRequests.Nodes) == 0 && !merged[node.Oid]
 		for _, r := range node.AssociatedPullRequests.Nodes {
 			own = own || r.Number == n
 		}

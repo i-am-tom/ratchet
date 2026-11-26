@@ -96,6 +96,8 @@ type Decision struct {
 	Detail      string
 	LastComment int64
 	State       string
+	Adopt       []string
+	Stacked     bool
 }
 
 func (d Decision) Name() string {
@@ -271,7 +273,7 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
-	var all, open, todo, unsigned, busy []string
+	var all, open, todo, unsigned, busy, adopt []string
 	if slices.Contains(r.Issues, i.Number) {
 		busy = append(busy, fmt.Sprintf("#%d", i.Number))
 	}
@@ -289,6 +291,9 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 				if slices.Contains(r.PRs, p) {
 					busy = append(busy, fmt.Sprintf("#%d", p))
 				}
+			}
+			if h := s.headOf(si.PRs[0]); h != "" {
+				adopt = append(adopt, h)
 			}
 		case s.awaitingSignOff(si):
 			unsigned = append(unsigned, n)
@@ -310,7 +315,16 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 	case len(todo) == 0:
 		return s.discuss(r, i, skip("sub-issues awaiting sign-off"))
 	}
-	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
+	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", "), Adopt: adopt}
+}
+
+func (s Snapshot) headOf(pr int) string {
+	for _, q := range s.PRs {
+		if q.Number == pr {
+			return q.Head
+		}
+	}
+	return ""
 }
 
 func (s Snapshot) closedBy(n int) int {
@@ -365,7 +379,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return Decision{Action: "retarget", Detail: s.mergedBase(p)}
 	}
 	if why := s.outstanding(p); len(why) > 0 {
-		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", ")}
+		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
 	}
 	if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
 		return Decision{Action: "request re-review"}

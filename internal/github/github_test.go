@@ -21,7 +21,7 @@ func serve(t *testing.T, files ...string) (*httptest.Server, *[]string) {
 			t.Errorf("Authorization = %q", got)
 		}
 		body, _ := io.ReadAll(r.Body)
-		bodies = append(bodies, r.Method+" "+r.URL.Path+" "+string(body))
+		bodies = append(bodies, r.Method+" "+r.URL.RequestURI()+" "+string(body))
 		if len(files) == 0 {
 			t.Errorf("unexpected request")
 			http.Error(w, "unexpected request", http.StatusInternalServerError)

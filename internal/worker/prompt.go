@@ -19,7 +19,16 @@ type Prompted struct {
 	Numbers []int
 	Spec    Spec
 	Title   string
+	Adopt   []string
+	Layers  []Layer
 	Render  func(conflicts []string) (string, error)
+}
+
+type Layer struct {
+	Number int
+	Title  string
+	Branch string
+	Render func() (string, error)
 }
 
 func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prompted, error) {
@@ -34,6 +43,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			Issue     *IssueContext
 			PR        *PRContext
 			Conflicts []string
+			Layer     *Layer
 			decide.Decision
 		}{Repo: repo, Decision: d}
 		p := Prompted{Numbers: []int{d.Number}}
@@ -51,6 +61,26 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			if kind == "issue" {
 				p.Spec = Spec{Branch: fmt.Sprintf("claude/issue-%d-%s", d.Number, slug(ic.Title))}
 			}
+			if kind == "stack" {
+				p.Adopt = d.Adopt
+				for _, n := range numbers(d.Detail) {
+					l := Layer{Number: n}
+					for _, sub := range ic.SubIssues {
+						if sub.Number == n {
+							l.Title = sub.Title
+						}
+					}
+					l.Branch = fmt.Sprintf("claude/issue-%d-%s", n, slug(l.Title))
+					layer := l
+					l.Render = func() (string, error) {
+						data.Layer = &layer
+						var b strings.Builder
+						err := templates.ExecuteTemplate(&b, "stack.tmpl", data)
+						return b.String(), err
+					}
+					p.Layers = append(p.Layers, l)
+				}
+			}
 		case "PR":
 			pc, err := f.PRContext(ctx, d.Number, d.LastComment)
 			if err != nil {
@@ -61,7 +91,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			for _, i := range pc.Closes {
 				p.Numbers = append(p.Numbers, i.Number)
 			}
-			p.Spec = Spec{Head: pc.Head, Base: pc.Base}
+			p.Spec = Spec{Head: pc.Head, Base: pc.Base, Stacked: d.Stacked}
 		}
 		p.Render = func(conflicts []string) (string, error) {
 			data.Conflicts = conflicts
@@ -71,6 +101,17 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 		}
 		return p, nil
 	}
+}
+
+func numbers(detail string) []int {
+	var ns []int
+	for _, field := range strings.Split(detail, ",") {
+		var n int
+		if _, err := fmt.Sscanf(strings.TrimSpace(field), "#%d", &n); err == nil {
+			ns = append(ns, n)
+		}
+	}
+	return ns
 }
 
 func slug(title string) string {

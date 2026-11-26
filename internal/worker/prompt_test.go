@@ -96,7 +96,11 @@ func TestPromptGolden(t *testing.T) {
 			if name == "pr-conflicts" {
 				conflicts = []string{"a.go", "b.go"}
 			}
-			got, err := p.Render(conflicts)
+			render := p.Render
+			if d.Action == "spawn stack worker" {
+				render = func([]string) (string, error) { return p.Layers[0].Render() }
+			}
+			got, err := render(conflicts)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -144,6 +148,25 @@ func TestSlug(t *testing.T) {
 		if got := slug(title); got != want {
 			t.Errorf("slug(%q) = %q, want %q", title, got, want)
 		}
+	}
+}
+
+func TestPromptLayers(t *testing.T) {
+	d := decide.Decision{Number: 50, Action: "spawn stack worker", Detail: "#51, #52", Adopt: []string{"claude/issue-49-base"}}
+	p, err := Prompt("o/r", fixture{})(context.Background(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(p.Adopt, []string{"claude/issue-49-base"}) {
+		t.Errorf("adopt = %v", p.Adopt)
+	}
+	var got []string
+	for _, l := range p.Layers {
+		got = append(got, fmt.Sprintf("#%d %s", l.Number, l.Branch))
+	}
+	want := []string{"#51 claude/issue-51-first-step", "#52 claude/issue-52-issue"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("layers = %v, want %v", got, want)
 	}
 }
 

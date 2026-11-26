@@ -16,4 +16,4 @@ Throughout:
 - Exit once you have pushed and/or replied: don't watch the PR, wait for CI or sleep.
 - Report back in a sentence or two: what you did, and the PR URL.
 
-If AGENTS.md exists on the default branch, also follow its "Workers" and "Issue worker" sections; where they conflict with the steps above, AGENTS.md wins.
+If AGENTS.md exists on the default branch, also follow its "Workers" section; where it conflicts with the steps above, AGENTS.md wins.

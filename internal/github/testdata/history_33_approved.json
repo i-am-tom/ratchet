@@ -1,0 +1,16 @@
+{
+  "data": {
+    "repository": {
+      "object": {
+        "history": {
+          "nodes": [
+            {"oid": "3300000000000000000000000000000000000000", "associatedPullRequests": {"nodes": [{"number": 34}, {"number": 35}]}},
+            {"oid": "3301000000000000000000000000000000000000", "associatedPullRequests": {"nodes": [{"number": 34}, {"number": 35}]}},
+            {"oid": "9999999999999999999999999999999999999999", "associatedPullRequests": {"nodes": []}}
+          ]
+        }
+      },
+      "defaultBranchRef": {"target": {"history": {"nodes": [{"oid": "9999999999999999999999999999999999999999"}]}}}
+    }
+  }
+}

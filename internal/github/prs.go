@@ -94,19 +94,22 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, map[int][]int, error) {
 			if err != nil {
 				return ps, links, err
 			}
-			if err := c.stale(ctx, &d); err != nil {
-				return ps, links, err
-			}
 			ps = append(ps, d)
 			for _, n := range closes(p.Body, p.Closing.Nodes, c.owner+"/"+c.name) {
 				links[n] = append(links[n], p.Number)
 			}
 		}
 		if !q.Repository.PullRequests.PageInfo.HasNextPage {
-			return ps, links, nil
+			break
 		}
 		vars["cursor"] = githubv4.NewString(q.Repository.PullRequests.PageInfo.EndCursor)
 	}
+	for i := range ps {
+		if err := c.stale(ctx, &ps[i], ps); err != nil {
+			return ps, links, err
+		}
+	}
+	return ps, links, nil
 }
 
 func toPR(p pr) (decide.PR, error) {
@@ -152,16 +155,17 @@ func toPR(p pr) (decide.PR, error) {
 	return d, nil
 }
 
-func (c *Client) stale(ctx context.Context, p *decide.PR) error {
+func (c *Client) stale(ctx context.Context, p *decide.PR, ps []decide.PR) error {
 	for i, r := range p.Reviews {
 		if r.Author != c.Owner || r.State != "APPROVED" || r.Commit == "" || r.Commit == p.SHA {
 			continue
 		}
-		old, err := c.ownDiff(ctx, p.Number, r.Commit)
+		up := above(ps, p.Head)
+		old, err := c.ownDiff(ctx, p.Number, r.Commit, up)
 		if err != nil {
 			return err
 		}
-		head, err := c.ownDiff(ctx, p.Number, p.SHA)
+		head, err := c.ownDiff(ctx, p.Number, p.SHA, up)
 		if err != nil {
 			return err
 		}
@@ -170,7 +174,22 @@ func (c *Client) stale(ctx context.Context, p *decide.PR) error {
 	return nil
 }
 
-func (c *Client) ownDiff(ctx context.Context, n int, oid string) (string, error) {
+// above returns the numbers of open PRs stacked, transitively, on head.
+func above(ps []decide.PR, head string) map[int]bool {
+	heads := map[string]bool{head: true}
+	up := map[int]bool{}
+	for grew := true; grew; {
+		grew = false
+		for _, p := range ps {
+			if heads[p.Base] && !up[p.Number] {
+				up[p.Number], heads[p.Head], grew = true, true, true
+			}
+		}
+	}
+	return up
+}
+
+func (c *Client) ownDiff(ctx context.Context, n int, oid string, up map[int]bool) (string, error) {
 	var q struct {
 		Repository struct {
 			Object struct {
@@ -209,9 +228,9 @@ func (c *Client) ownDiff(ctx context.Context, n int, oid string) (string, error)
 		merged[node.Oid] = true
 	}
 	for _, node := range q.Repository.Object.Commit.History.Nodes {
-		own := len(node.AssociatedPullRequests.Nodes) == 0 && !merged[node.Oid]
+		own := !merged[node.Oid]
 		for _, r := range node.AssociatedPullRequests.Nodes {
-			own = own || r.Number == n
+			own = own && (r.Number == n || up[r.Number])
 		}
 		if !own {
 			return c.diff(ctx, node.Oid, oid)

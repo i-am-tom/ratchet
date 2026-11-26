@@ -76,13 +76,15 @@ func TestSnapshotStaleApprovals(t *testing.T) {
 		"history_31_head.json", "diff_changed.diff",
 		"history_32_approved.json", "diff_approved.diff",
 		"history_32_head.json", "diff_rebased.diff",
+		"history_33_approved.json", "diff_approved.diff",
+		"history_33_head.json", "diff_approved.diff",
 		"merged_none.json")
-	for i, want := range []bool{false, true, false} {
+	for i, want := range []bool{false, true, false, false} {
 		if got := s.PRs[i].Reviews[0].DiffChanged; got != want {
 			t.Errorf("PR #%d DiffChanged = %v, want %v", s.PRs[i].Number, got, want)
 		}
 	}
-	expect(t, bodies[2:14],
+	expect(t, bodies[2:18],
 		[]string{`associatedPullRequests`, `defaultBranchRef`, `"oid":"3000000000000000000000000000000000000000"`},
 		[]string{`GET /repos/acme/widgets/compare/2900000000000000000000000000000000000000...3000000000000000000000000000000000000000 `},
 		[]string{`"oid":"3030303030303030303030303030303030303030"`},
@@ -95,6 +97,10 @@ func TestSnapshotStaleApprovals(t *testing.T) {
 		[]string{`GET /repos/acme/widgets/compare/2900000000000000000000000000000000000000...3200000000000000000000000000000000000000 `},
 		[]string{`"oid":"3232323232323232323232323232323232323232"`},
 		[]string{`GET /repos/acme/widgets/compare/2929292929292929292929292929292929292929...3232323232323232323232323232323232323232 `},
+		[]string{`"oid":"3300000000000000000000000000000000000000"`},
+		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3300000000000000000000000000000000000000 `},
+		[]string{`"oid":"3333333333333333333333333333333333333333"`},
+		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3333333333333333333333333333333333333333 `},
 	)
 }
 

@@ -48,6 +48,47 @@
             ]},
             "comments": {"nodes": []},
             "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 33,
+            "author": {"login": "intern-beef"},
+            "isDraft": false,
+            "baseRefName": "main",
+            "headRefName": "claude/issue-33-layer",
+            "headRefOid": "3333333333333333333333333333333333333333",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+            "reviews": {"nodes": [
+              {"fullDatabaseId": "604", "author": {"login": "owner"}, "state": "APPROVED", "submittedAt": "2026-11-04T12:00:00Z", "commit": {"oid": "3300000000000000000000000000000000000000"}}
+            ]},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 34,
+            "author": {"login": "intern-beef"},
+            "isDraft": false,
+            "baseRefName": "claude/issue-33-layer",
+            "headRefName": "claude/issue-34-above",
+            "headRefOid": "3434343434343434343434343434343434343434",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 35,
+            "author": {"login": "intern-beef"},
+            "isDraft": false,
+            "baseRefName": "claude/issue-34-above",
+            "headRefName": "claude/issue-35-top",
+            "headRefOid": "3535353535353535353535353535353535353535",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
           }
         ]
       }

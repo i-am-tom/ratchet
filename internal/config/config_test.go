@@ -26,6 +26,7 @@ func TestLoad(t *testing.T) {
 			Worker:        Worker{Command: []string{"claude", "-p"}, MaxParallel: 4},
 			Listen:        "127.0.0.1:9000",
 			Forward:       true,
+			ForwardUser:   "i-am-tom",
 			WebhookSecret: "hook",
 		}},
 		"defaults.yaml": {want: &Config{
@@ -45,9 +46,10 @@ func TestLoad(t *testing.T) {
 			Listen:        ":8080",
 			WebhookSecret: "hook",
 		}},
-		"missing_repo.yaml":  {err: "repo: missing"},
-		"bad_repo.yaml":      {err: `repo: "ratchet" is not owner/name`},
-		"empty_command.yaml": {err: "worker.command: empty"},
+		"missing_forward_user.yaml": {err: "forward: forward_user missing"},
+		"missing_repo.yaml":         {err: "repo: missing"},
+		"bad_repo.yaml":             {err: `repo: "ratchet" is not owner/name`},
+		"empty_command.yaml":        {err: "worker.command: empty"},
 	}
 
 	paths, err := filepath.Glob("testdata/*.yaml")

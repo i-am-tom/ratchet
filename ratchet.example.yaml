@@ -3,6 +3,7 @@ owner: i-am-tom
 trusted: [i-am-tom]
 checkout: .
 forward: true
+forward_user: i-am-tom
 worker:
   command: [claude, -p, --allowedTools, "Bash(git:*) Bash(gh:*) Bash(go:*) Edit Write Read"]
   max_parallel: 4

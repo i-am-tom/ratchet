@@ -98,7 +98,7 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		go srv.Serve(ln)
 		defer srv.Close()
 		if cfg.Forward {
-			go webhook.Forward(ctx, cfg.Repo, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
+			go webhook.Forward(ctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
 		}
 	}
 	go func() {

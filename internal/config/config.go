@@ -25,17 +25,19 @@ type Config struct {
 	Worker        Worker
 	Listen        string
 	Forward       bool
+	ForwardUser   string
 	WebhookSecret string
 }
 
 type file struct {
-	Repo     string   `yaml:"repo"`
-	Owner    string   `yaml:"owner"`
-	Trusted  []string `yaml:"trusted"`
-	Checkout string   `yaml:"checkout"`
-	Listen   string   `yaml:"listen"`
-	Forward  bool     `yaml:"forward"`
-	Worker   struct {
+	Repo        string   `yaml:"repo"`
+	Owner       string   `yaml:"owner"`
+	Trusted     []string `yaml:"trusted"`
+	Checkout    string   `yaml:"checkout"`
+	Listen      string   `yaml:"listen"`
+	Forward     bool     `yaml:"forward"`
+	ForwardUser string   `yaml:"forward_user"`
+	Worker      struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
 	} `yaml:"worker"`
@@ -68,6 +70,9 @@ func Load(path string) (*Config, error) {
 	if f.Forward && secret == "" {
 		return nil, errors.New("forward: RATCHET_WEBHOOK_SECRET unset or empty")
 	}
+	if f.Forward && f.ForwardUser == "" {
+		return nil, errors.New("forward: forward_user missing")
+	}
 
 	c := &Config{
 		Repo:          f.Repo,
@@ -78,6 +83,7 @@ func Load(path string) (*Config, error) {
 		Worker:        Worker{Command: f.Worker.Command, MaxParallel: f.Worker.MaxParallel},
 		Listen:        f.Listen,
 		Forward:       f.Forward,
+		ForwardUser:   f.ForwardUser,
 		WebhookSecret: secret,
 	}
 	if c.Listen == "" {

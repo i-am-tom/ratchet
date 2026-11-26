@@ -26,13 +26,30 @@ type Spawner interface {
 	Spawn(ctx context.Context, d decide.Decision) error
 }
 
-func Iterate(ctx context.Context, a Adapter, s Spawner, w io.Writer) error {
+func Iterate(ctx context.Context, a Adapter, s Spawner, w io.Writer) (bool, error) {
 	snap, err := a.Snapshot(ctx)
 	if err != nil {
-		return fmt.Errorf("snapshot: %w", err)
+		return false, fmt.Errorf("snapshot: %w", err)
 	}
-	ds := decide.Decide(snap, s.Running())
-	return perform(ctx, a, s, snap, ds, w)
+	r := s.Running()
+	ds := decide.Decide(snap, r)
+	return decide.Idle(snap, r, ds), perform(ctx, a, s, snap, ds, w)
+}
+
+func Run(ctx context.Context, iterate func(context.Context) (bool, error), events <-chan struct{}, untilIdle bool, stderr io.Writer) {
+	for {
+		idle, err := iterate(ctx)
+		if err != nil {
+			fmt.Fprintln(stderr, "ratchet:", err)
+		} else if idle && untilIdle {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-events:
+		}
+	}
 }
 
 func DryRun(ctx context.Context, a Adapter, r decide.Running, w io.Writer) error {

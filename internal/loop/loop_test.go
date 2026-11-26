@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -148,8 +149,12 @@ func TestIterateDecidesFromSnapshot(t *testing.T) {
 		PRs:    []decide.PR{{Number: 2}},
 	}}
 	var out bytes.Buffer
-	if err := Iterate(context.Background(), f, f, &out); err != nil {
+	idle, err := Iterate(context.Background(), f, f, &out)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !idle {
+		t.Error("idle = false, want true")
 	}
 	if len(f.calls) != 0 {
 		t.Errorf("calls = %q, want none", f.calls)
@@ -165,10 +170,97 @@ func TestIterateStopsOnSnapshotError(t *testing.T) {
 	boom := errors.New("boom")
 	f := &fake{snapErr: boom}
 	var out bytes.Buffer
-	if err := Iterate(context.Background(), f, f, &out); !errors.Is(err, boom) {
+	if _, err := Iterate(context.Background(), f, f, &out); !errors.Is(err, boom) {
 		t.Errorf("err = %v, want boom", err)
 	}
 	if out.Len() != 0 || len(f.calls) != 0 {
 		t.Errorf("out = %q, calls = %q, want nothing", out.String(), f.calls)
 	}
+}
+
+type script struct {
+	idle   []bool
+	errs   []error
+	events chan struct{}
+	burst  int
+	calls  chan int
+	n      int
+}
+
+func (s *script) iterate(context.Context) (bool, error) {
+	i := s.n
+	s.n++
+	for range s.burst {
+		select {
+		case s.events <- struct{}{}:
+		default:
+		}
+	}
+	s.burst = 0
+	s.calls <- s.n
+	var err error
+	if i < len(s.errs) {
+		err = s.errs[i]
+	}
+	return i < len(s.idle) && s.idle[i], err
+}
+
+func start(s *script, untilIdle bool) (context.CancelFunc, chan struct{}) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		Run(ctx, s.iterate, s.events, untilIdle, io.Discard)
+		close(done)
+	}()
+	return cancel, done
+}
+
+func TestRunIteratesOnStartupAndPerEvent(t *testing.T) {
+	s := &script{events: make(chan struct{}, 1), calls: make(chan int)}
+	cancel, done := start(s, false)
+	<-s.calls
+	s.events <- struct{}{}
+	<-s.calls
+	s.burst = 3
+	s.events <- struct{}{}
+	<-s.calls
+	<-s.calls
+	cancel()
+	<-done
+	if s.n != 4 {
+		t.Errorf("iterations = %d, want 4", s.n)
+	}
+}
+
+func TestRunUntilIdle(t *testing.T) {
+	boom := errors.New("boom")
+	s := &script{
+		idle:   []bool{false, true, true},
+		errs:   []error{nil, boom, nil},
+		events: make(chan struct{}, 1),
+		calls:  make(chan int),
+	}
+	cancel, done := start(s, true)
+	defer cancel()
+	<-s.calls
+	s.events <- struct{}{}
+	<-s.calls
+	s.events <- struct{}{}
+	<-s.calls
+	<-done
+	if s.n != 3 {
+		t.Errorf("iterations = %d, want 3", s.n)
+	}
+}
+
+func TestRunWithoutUntilIdleKeepsGoing(t *testing.T) {
+	s := &script{idle: []bool{true, true, true}, events: make(chan struct{}, 1), calls: make(chan int)}
+	cancel, done := start(s, false)
+	for range 2 {
+		<-s.calls
+		s.events <- struct{}{}
+	}
+	<-s.calls
+	cancel()
+	<-done
 }

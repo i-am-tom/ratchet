@@ -1,4 +1,4 @@
-# A parent opened by the bot waits for the owner's thumbs-up before a stack worker is spawned
+# A parent opened by the bot spawns a stack worker without its own thumbs-up; only its sub-issues need sign-off
 bot: ratchet-bot
 owner: owner
 issues:

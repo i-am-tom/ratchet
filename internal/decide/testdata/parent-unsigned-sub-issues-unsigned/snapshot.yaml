@@ -1,0 +1,11 @@
+# A parent opened by the bot without a thumbs-up, whose sub-issues are all unsigned bot issues, spawns nothing
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: ratchet-bot
+    sub_issues:
+      - number: 2
+        state: open
+  - number: 2
+    author: ratchet-bot

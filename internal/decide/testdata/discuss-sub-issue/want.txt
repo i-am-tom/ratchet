@@ -1,4 +1,4 @@
-issue #1: skip: awaiting sign-off
+issue #1: skip: sub-issues awaiting sign-off
 issue #2: spawn discussion worker (seen 20)
 issue #3: spawn stack worker: #4
 issue #4: skip: part of #3 (seen 40)

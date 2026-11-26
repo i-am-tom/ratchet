@@ -30,6 +30,6 @@ issues:
       - id: 40
         author: owner
   - number: 5
-    author: owner
+    author: ratchet-bot
 running:
   issues: [3]

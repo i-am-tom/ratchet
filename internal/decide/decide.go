@@ -181,8 +181,6 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 	switch {
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
-	case s.awaitingSignOff(i):
-		return s.discuss(r, i, skip("awaiting sign-off"))
 	case len(open) == 0:
 		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
 	case slices.Contains(r.Stacks, i.Number):
@@ -192,7 +190,7 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 	case len(todo) == 0 && len(unsigned) == 0:
 		return skip("sub-issues in review")
 	case len(todo) == 0:
-		return skip("sub-issues awaiting sign-off")
+		return s.discuss(r, i, skip("sub-issues awaiting sign-off"))
 	}
 	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
 }

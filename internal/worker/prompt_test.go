@@ -45,6 +45,34 @@ func (fixture) IssueContext(_ context.Context, n int, last int64) (IssueContext,
 	return ic, nil
 }
 
+func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error) {
+	return PRContext{
+		Number: n,
+		Title:  fmt.Sprintf("Fixture PR %d", n),
+		Author: "intern-beef",
+		Body:   "Closes #7",
+		Base:   "main",
+		Head:   "claude/issue-7-thing",
+		Diff:   "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n+added",
+		Comments: []Comment{
+			{ID: last, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
+		},
+		Threads: []ThreadContext{{
+			ID:       "RT_kwDOabc123",
+			Path:     "a.go",
+			Line:     3,
+			Comments: []Comment{{ID: 2000, Author: "rando", Body: "Rename it.", At: time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC), Untrusted: true}},
+		}},
+		Closes: []IssueContext{{
+			Number:   7,
+			Title:    "Fixture issue 7",
+			Author:   "owner",
+			Body:     "Do the thing.",
+			Comments: []Comment{{ID: 1000, Author: "owner", Body: "Please.", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)}},
+		}},
+	}, nil
+}
+
 func TestPromptGolden(t *testing.T) {
 	for name, d := range map[string]decide.Decision{
 		"issue":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},

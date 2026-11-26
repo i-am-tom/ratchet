@@ -1,0 +1,7 @@
+diff --git a/a.go b/a.go
+index 000000..111111 100644
+--- a/a.go
++++ b/a.go
+@@ -1,2 +1,3 @@
+ package a
++var added = true

@@ -44,3 +44,52 @@ func TestIssueContext(t *testing.T) {
 		t.Errorf("request: %s", req)
 	}
 }
+
+func TestPRContext(t *testing.T) {
+	srv, bodies := serve(t, "viewer.json", "pr_context.json", "pr_context.diff")
+	c, err := New(context.Background(), srv.URL, cfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.PRContext(context.Background(), 12, 1004)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := worker.PRContext{
+		Number: 12,
+		Title:  "Fix the widget",
+		Author: "intern-beef",
+		Body:   "Closes #7",
+		Base:   "main",
+		Head:   "claude/issue-7-widget",
+		Diff:   "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n package a\n+var added = true\n",
+		Comments: []worker.Comment{
+			{ID: 1004, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
+		},
+		Threads: []worker.ThreadContext{{
+			ID:   "RT_open",
+			Path: "a.go",
+			Line: 3,
+			Comments: []worker.Comment{
+				{ID: 2000, Author: "rando", Body: "Rename it.", At: time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC), Untrusted: true},
+				{ID: 2001, Author: "owner", Body: "Agreed.", At: time.Date(2026, 11, 3, 11, 0, 0, 0, time.UTC)},
+			},
+		}},
+		Closes: []worker.IssueContext{{
+			Number:   7,
+			Title:    "Widget is broken",
+			Author:   "owner",
+			Body:     "Fix it.",
+			Comments: []worker.Comment{{ID: 1000, Author: "owner", Body: "Please.", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)}},
+		}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got:\n%+v\nwant:\n%+v", got, want)
+	}
+	if req := (*bodies)[1]; !strings.Contains(req, "pullRequest(number: $number)") || !strings.Contains(req, `"number":12`) {
+		t.Errorf("request: %s", req)
+	}
+	if req := (*bodies)[2]; !strings.Contains(req, "/compare/main...abc123") {
+		t.Errorf("diff request: %s", req)
+	}
+}

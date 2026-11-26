@@ -17,10 +17,10 @@ Create `ratchet.yaml`:
 
 ```yaml
 repo: you/your-repo        # The repository to run on, as owner/name (required).
-owner: you                 # The human who signs off issues (with the `ready`
-                           # label) and reviews PRs. Always treated as trusted.
-trusted: [you, a-reviewer] # Accounts whose issue and PR comments are treated
-                           # as tasks. Default: [].
+trusted: [you, a-reviewer] # Accounts whose issues and comments are treated as
+                           # tasks, who sign off issues (with the `ready`
+                           # label) and whose reviews count as approval.
+                           # Default: [].
 checkout: .                # Path to a local clone of the repository; worktrees
                            # are created under its .ratchet/worktrees/.
                            # `~` is expanded.

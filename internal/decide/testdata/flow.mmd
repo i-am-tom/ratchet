@@ -100,38 +100,38 @@ flowchart TD
   subgraph pr
     pr_start([pr])
     pr0("skip(#quot;awaiting review#quot;)")
-    pr1("Decision{Action: #quot;merge#quot;}")
-    pr2("Decision{Action: #quot;merge stacked#quot;}")
-    pr3{"s.above(p) #gt;= 0"}
-    pr3 -->|yes| pr2
-    pr3 -->|no| pr1
-    pr4("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
-    pr5{"b #gt;= 0"}
+    pr1("Decision{Action: #quot;mark ready#quot;}")
+    pr2{"p.Draft #amp;#amp; p.CI == #quot;success#quot;"}
+    pr2 -->|yes| pr1
+    pr2 -->|no| pr0
+    pr3("Decision{Action: #quot;merge#quot;}")
+    pr4("Decision{Action: #quot;merge stacked#quot;}")
+    pr5{"s.above(p) #gt;= 0"}
     pr5 -->|yes| pr4
     pr5 -->|no| pr3
-    pr6("skip(#quot;approved, waiting for mergeability#quot;)")
-    pr7{"p.Mergeable != #quot;yes#quot;"}
+    pr6("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
+    pr7{"b #gt;= 0"}
     pr7 -->|yes| pr6
     pr7 -->|no| pr5
-    pr8("skip(#quot;approved, waiting for CI#quot;)")
-    pr9{"p.CI != #quot;success#quot;"}
+    pr8("skip(#quot;approved, waiting for mergeability#quot;)")
+    pr9{"p.Mergeable != #quot;yes#quot;"}
     pr9 -->|yes| pr8
     pr9 -->|no| pr7
-    pr10["b := s.below(p)"]
-    pr10 --> pr9
-    pr11{"s.approved(p)"}
+    pr10("skip(#quot;approved, waiting for CI#quot;)")
+    pr11{"p.CI != #quot;success#quot;"}
     pr11 -->|yes| pr10
-    pr11 -->|no| pr0
-    pr12("Decision{Action: #quot;request re-review#quot;}")
-    pr13{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr11 -->|no| pr9
+    pr12["b := s.below(p)"]
+    pr12 --> pr11
+    pr13{"s.approved(p)"}
     pr13 -->|yes| pr12
-    pr13 -->|no| pr11
-    pr14["v := s.LatestReview(p)"]
-    pr14 --> pr13
-    pr15("Decision{Action: #quot;mark ready#quot;}")
-    pr16{"p.Draft #amp;#amp; p.CI == #quot;success#quot;"}
-    pr16 -->|yes| pr15
-    pr16 -->|no| pr14
+    pr13 -->|no| pr2
+    pr14("Decision{Action: #quot;request re-review#quot;}")
+    pr15{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr15 -->|yes| pr14
+    pr15 -->|no| pr13
+    pr16["v := s.LatestReview(p)"]
+    pr16 --> pr15
     pr17("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;)}")
     pr18{"len(why) #gt; 0"}
     pr18 -->|yes| pr17

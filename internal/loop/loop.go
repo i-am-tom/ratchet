@@ -88,10 +88,17 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return s.Spawn(ctx, d)
 	case d.Action == "mark ready":
 		return a.MarkReady(ctx, d.Number)
-	case d.Action == "merge":
-		return a.Merge(ctx, d.Number, find(snap, d.Number).SHA)
-	case d.Action == "merge stacked":
-		return a.MergeStacked(ctx, d.Number, find(snap, d.Number).SHA)
+	case d.Action == "merge" || d.Action == "merge stacked":
+		p := find(snap, d.Number)
+		if p.Draft {
+			if err := a.MarkReady(ctx, d.Number); err != nil {
+				return err
+			}
+		}
+		if d.Action == "merge" {
+			return a.Merge(ctx, d.Number, p.SHA)
+		}
+		return a.MergeStacked(ctx, d.Number, p.SHA)
 	case d.Action == "request re-review":
 		p := find(snap, d.Number)
 		v := snap.LatestReview(p)

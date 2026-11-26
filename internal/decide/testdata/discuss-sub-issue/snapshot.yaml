@@ -1,6 +1,6 @@
 # An owner comment on a sub-issue no stack or PR worker picks up spawns a discussion worker, while one a stack worker picks up is left to it
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: ratchet-bot

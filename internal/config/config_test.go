@@ -19,7 +19,6 @@ func TestLoad(t *testing.T) {
 	}{
 		"full.yaml": {want: &Config{
 			Repo:          "i-am-tom/ratchet",
-			Owner:         "i-am-tom",
 			Trusted:       []string{"i-am-tom"},
 			Token:         "secret",
 			Checkout:      "/home/test/src/ratchet",
@@ -31,7 +30,6 @@ func TestLoad(t *testing.T) {
 		}},
 		"defaults.yaml": {want: &Config{
 			Repo:          "a/b",
-			Owner:         "alice",
 			Trusted:       []string{"bob", "alice"},
 			Token:         "secret",
 			Checkout:      "/srv/b",

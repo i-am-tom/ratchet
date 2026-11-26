@@ -1,6 +1,6 @@
 # An owner comment on a blocked issue spawns a discussion worker
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

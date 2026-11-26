@@ -1,6 +1,6 @@
 # A still-open issue closed by a merged PR gets no worker, alone or via its parent's stack
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

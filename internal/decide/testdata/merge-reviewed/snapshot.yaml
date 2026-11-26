@@ -1,7 +1,6 @@
 # A PR whose latest owner review approves it, with green CI and no conflicts, is merged, and missing any of those it is not
 bot: ratchet-bot
-owner: owner
-trusted: [friend]
+trusted: [owner, friend]
 prs:
   - number: 1
     author: ratchet-bot

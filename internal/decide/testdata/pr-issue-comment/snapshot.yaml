@@ -1,6 +1,6 @@
 # A trusted comment ending the conversation of an issue the PR closes spawns a PR worker, one the bot answered does not
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

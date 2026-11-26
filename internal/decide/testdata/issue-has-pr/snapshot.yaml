@@ -1,6 +1,6 @@
 # An issue closed by an open PR is skipped before any other rule
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: stranger

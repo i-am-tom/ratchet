@@ -29,7 +29,6 @@ func TestSnapshotIssues(t *testing.T) {
 
 	want := decide.Snapshot{
 		Bot:     "intern-beef",
-		Owner:   "owner",
 		Trusted: []string{"owner", "friend"},
 		Issues: []decide.Issue{
 			{

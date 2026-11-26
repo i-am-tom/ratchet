@@ -1,6 +1,6 @@
 # An issue whose worker exited without changing anything gets a failure report instead of a respawn
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

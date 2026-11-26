@@ -1,7 +1,6 @@
 # A trusted comment the bot has not answered spawns a PR worker, while answered and untrusted comments do not
 bot: ratchet-bot
-owner: owner
-trusted: [friend]
+trusted: [owner, friend]
 prs:
   - number: 1
     author: ratchet-bot

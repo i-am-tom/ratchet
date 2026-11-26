@@ -1,6 +1,6 @@
 # A PR whose failed worker was reported and that hasn't changed since is skipped
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

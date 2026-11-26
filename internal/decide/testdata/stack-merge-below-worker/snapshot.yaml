@@ -1,6 +1,6 @@
 # A reviewed bottom layer merges while a worker runs on a layer above it; the worker's layer and above wait
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

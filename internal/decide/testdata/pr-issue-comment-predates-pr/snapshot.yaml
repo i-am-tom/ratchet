@@ -1,6 +1,6 @@
 # A trusted issue comment that predates the PR was handled by the issue worker that opened it; a later one spawns
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

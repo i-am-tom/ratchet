@@ -1,6 +1,6 @@
 # A parent opened by the bot without the ready label, whose sub-issues are all unsigned bot issues, spawns nothing
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: ratchet-bot

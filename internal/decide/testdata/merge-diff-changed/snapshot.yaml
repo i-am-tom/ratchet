@@ -1,6 +1,6 @@
 # An approval survives a rebase that keeps the diff, a changed diff requests a re-review, and a dismissed approval waits for review
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

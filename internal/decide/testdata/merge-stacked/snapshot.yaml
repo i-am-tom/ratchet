@@ -1,6 +1,6 @@
 # The reviewed bottom layer of a stack is merged as a stack, reviewed upper layers wait for the layer below
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

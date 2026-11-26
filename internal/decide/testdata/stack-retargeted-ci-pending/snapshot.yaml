@@ -1,6 +1,6 @@
 # A reviewed, retargeted layer isn't merged while its re-run CI is pending
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 2
     author: ratchet-bot

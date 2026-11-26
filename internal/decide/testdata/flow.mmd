@@ -58,7 +58,7 @@ flowchart TD
     discuss2 -->|yes| discuss1
     discuss2 -->|no| discuss0
     discuss3("d")
-    discuss4{"c.Author == #quot;#quot; || c.Author != s.Owner"}
+    discuss4{"!s.trusted(c.Author)"}
     discuss4 -->|yes| discuss3
     discuss4 -->|no| discuss2
     discuss5["c := s.last(i.Comments)"]

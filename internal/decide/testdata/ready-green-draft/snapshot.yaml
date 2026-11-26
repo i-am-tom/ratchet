@@ -1,6 +1,6 @@
 # A green draft is marked ready, unlike a pending draft, a running one, one needing a worker or one in a busy stack
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

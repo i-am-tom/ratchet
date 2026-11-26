@@ -44,7 +44,7 @@ type pageInfo struct {
 }
 
 func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
-	s := decide.Snapshot{Bot: c.Bot, Owner: c.Owner, Trusted: c.Trusted}
+	s := decide.Snapshot{Bot: c.Bot, Trusted: c.Trusted}
 	var q struct {
 		Repository struct {
 			Issues struct {

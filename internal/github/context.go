@@ -171,5 +171,5 @@ func (c *Client) PRContext(ctx context.Context, n int, last int64) (worker.PRCon
 }
 
 func (c *Client) trusted(login string) bool {
-	return login == c.Owner || login == c.Bot || slices.Contains(c.Trusted, login)
+	return login == c.Bot || slices.Contains(c.Trusted, login)
 }

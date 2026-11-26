@@ -1,6 +1,5 @@
 repo: a/b
-owner: alice
-trusted: [bob]
+trusted: [bob, alice]
 checkout: /srv/b
 worker:
   command: [claude]

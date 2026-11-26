@@ -1,6 +1,6 @@
 # While an issue for the red default branch is open, Ratchet doesn't open another and the red PR keeps skipping
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 default:
   name: main
   ci: failure

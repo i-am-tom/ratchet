@@ -2,4 +2,4 @@ pr #1: merge
 pr #2: skip: approved, waiting for CI
 pr #3: skip: approved, waiting for mergeability
 pr #4: skip: awaiting review
-pr #5: skip: awaiting review
+pr #5: skip: approved, waiting for CI on the new base

@@ -1,6 +1,6 @@
 # A PR whose CI failed on a red default branch skips instead of spawning a worker, and Ratchet opens one issue for the red base
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 default:
   name: main
   ci: failure

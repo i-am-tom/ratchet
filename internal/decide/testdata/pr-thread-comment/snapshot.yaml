@@ -1,6 +1,6 @@
 # A trusted comment ending an unresolved review thread spawns a PR worker, one in a resolved thread does not
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

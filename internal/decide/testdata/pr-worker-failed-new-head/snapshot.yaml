@@ -1,6 +1,6 @@
 # A PR whose failed worker was reported gets a new worker once its head moves
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

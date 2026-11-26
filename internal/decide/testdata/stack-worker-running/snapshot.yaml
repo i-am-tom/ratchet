@@ -1,6 +1,6 @@
 # A running worker anywhere in a stack keeps every other layer busy, even lower layers needing work
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

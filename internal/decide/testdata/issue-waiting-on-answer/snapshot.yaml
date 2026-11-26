@@ -1,6 +1,6 @@
 # An issue whose last comment is the bot's waits for an answer, untrusted replies are ignored, one answered by a trusted user is picked up
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

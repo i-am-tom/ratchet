@@ -12,7 +12,6 @@ var ErrNativeStack = errors.New("pull request is part of a native stack")
 
 type Snapshot struct {
 	Bot     string   `yaml:"bot"`
-	Owner   string   `yaml:"owner"`
 	Trusted []string `yaml:"trusted"`
 	Default Branch   `yaml:"default"`
 	Issues  []Issue  `yaml:"issues"`
@@ -279,7 +278,7 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 
 func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 	switch c := s.last(i.Comments); {
-	case c.Author == "" || c.Author != s.Owner:
+	case !s.trusted(c.Author):
 		return d
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
@@ -548,7 +547,7 @@ func (s Snapshot) mergedBase(p PR) string {
 func (s Snapshot) LatestReview(p PR) Review {
 	var l Review
 	for _, v := range p.Reviews {
-		if v.Author == s.Owner && !v.At.Before(l.At) {
+		if s.trusted(v.Author) && !v.At.Before(l.At) {
 			l = v
 		}
 	}
@@ -558,7 +557,7 @@ func (s Snapshot) LatestReview(p PR) Review {
 func (s Snapshot) approved(p PR) bool {
 	v := s.LatestReview(p)
 	for _, c := range p.comments() {
-		if c.Author == s.Owner && c.At.After(v.At) {
+		if s.trusted(c.Author) && c.At.After(v.At) {
 			return false
 		}
 	}
@@ -602,7 +601,7 @@ func skip(reason string) Decision {
 }
 
 func (s Snapshot) trusted(login string) bool {
-	return login == s.Owner || slices.Contains(s.Trusted, login)
+	return slices.Contains(s.Trusted, login)
 }
 
 func (s Snapshot) last(cs []Comment) Comment {

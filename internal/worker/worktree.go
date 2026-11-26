@@ -21,22 +21,50 @@ func (w Worktrees) dir() string {
 	return filepath.Join(w.Checkout, ".ratchet", "worktrees")
 }
 
-func (w Worktrees) Create(ctx context.Context, key string) (string, error) {
+type Spec struct {
+	Branch string
+	Head   string
+	Base   string
+}
+
+func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, []string, error) {
 	if err := w.Remove(ctx, key); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := w.exclude(ctx); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	if err := git(ctx, w.Checkout, "fetch", "origin", w.Branch); err != nil {
-		return "", err
+	refs := []string{w.Branch}
+	if spec.Head != "" {
+		refs = append(refs, spec.Head, spec.Base)
+	}
+	if err := git(ctx, w.Checkout, append([]string{"fetch", "origin"}, refs...)...); err != nil {
+		return "", nil, err
 	}
 	_ = git(ctx, w.Checkout, "fetch", ".", "refs/remotes/origin/"+w.Branch+":refs/heads/"+w.Branch)
 	path := filepath.Join(w.dir(), key)
-	if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
-		return "", err
+	switch {
+	case spec.Branch != "":
+		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Branch, path, "origin/"+w.Branch); err != nil {
+			return "", nil, err
+		}
+	case spec.Head != "":
+		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Head, path, "origin/"+spec.Head); err != nil {
+			return "", nil, err
+		}
+		if err := git(ctx, path, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "rebase", "origin/"+spec.Base); err != nil {
+			conflicts, cerr := gitLines(ctx, path, "diff", "--name-only", "--diff-filter=U")
+			if cerr != nil || len(conflicts) == 0 {
+				return "", nil, errors.Join(err, cerr)
+			}
+			return path, conflicts, nil
+		}
+	default:
+		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
+			return "", nil, err
+		}
 	}
-	return path, nil
+	return path, nil, nil
 }
 
 func (w Worktrees) Remove(ctx context.Context, key string) error {
@@ -96,4 +124,20 @@ func git(ctx context.Context, dir string, args ...string) error {
 		return fmt.Errorf("git %v: %w: %s", args, err, out)
 	}
 	return nil
+}
+
+func gitLines(ctx context.Context, dir string, args ...string) ([]string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git %v: %w", args, err)
+	}
+	var lines []string
+	for _, l := range strings.Split(string(out), "\n") {
+		if l != "" {
+			lines = append(lines, l)
+		}
+	}
+	return lines, nil
 }

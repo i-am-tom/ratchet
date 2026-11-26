@@ -5,7 +5,7 @@ Outstanding: {{.Detail}}
 {{template "last" .}}
 
 1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
-2. Start from the remote branch. Resolve merge conflicts by rebasing onto the base branch and push with --force-with-lease; for a stacked PR, update the local default branch to origin/<default> first, then use gh stack rebase and gh stack push. Only rewrite claude/ branches, never anyone else's.
+2. The PR's head branch is checked out in your worktree, rebased onto {{.PR.Base}}.{{if .Conflicts}} The rebase stopped on conflicts in {{join .Conflicts ", "}}: resolve the markers, git add the files and run git rebase --continue before anything else.{{end}} Push with --force-with-lease when done. Only rewrite claude/ branches, never anyone else's.
 3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green, and never push an empty commit to re-trigger CI.
 4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads the push addresses.
 5. Push once, after local validation.

@@ -130,7 +130,11 @@ func (s *Spawner) Spawn(ctx context.Context, d decide.Decision) error {
 }
 
 func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt Prompted) error {
-	dir, err := s.worktrees.Create(ctx, k)
+	dir, conflicts, err := s.worktrees.Create(ctx, k, prompt.Spec)
+	if err != nil {
+		return err
+	}
+	text, err := prompt.Render(conflicts)
 	if err != nil {
 		return err
 	}
@@ -143,7 +147,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	if err != nil {
 		return err
 	}
-	cmd := s.cmd(context.Background(), dir, prompt.Text)
+	cmd := s.cmd(context.Background(), dir, text)
 	cmd.Stdout = log
 	cmd.Stderr = log
 	if err := cmd.Start(); err != nil {
@@ -239,7 +243,7 @@ func (s *Spawner) cmd(ctx context.Context, dir, prompt string) *exec.Cmd {
 
 func (s *Spawner) Check(ctx context.Context) (err error) {
 	const k = "check"
-	dir, err := s.worktrees.Create(ctx, k)
+	dir, _, err := s.worktrees.Create(ctx, k, Spec{})
 	if err != nil {
 		return err
 	}

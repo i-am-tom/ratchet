@@ -80,20 +80,29 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 
 func TestPromptGolden(t *testing.T) {
 	for name, d := range map[string]decide.Decision{
-		"issue":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
-		"issue-new":  {Kind: "issue", Number: 8, Action: "spawn issue worker"},
-		"discussion": {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
-		"stack":      {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
-		"pr":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
+		"issue":        {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
+		"issue-new":    {Kind: "issue", Number: 8, Action: "spawn issue worker"},
+		"discussion":   {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
+		"stack":        {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
+		"pr":           {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
+		"pr-conflicts": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, err := Prompt("o/r", fixture{})(context.Background(), d)
 			if err != nil {
 				t.Fatal(err)
 			}
+			var conflicts []string
+			if name == "pr-conflicts" {
+				conflicts = []string{"a.go", "b.go"}
+			}
+			got, err := p.Render(conflicts)
+			if err != nil {
+				t.Fatal(err)
+			}
 			path := filepath.Join("testdata", "prompt-"+name+".txt")
 			if *update {
-				if err := os.WriteFile(path, []byte(p.Text), 0o644); err != nil {
+				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -101,10 +110,40 @@ func TestPromptGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p.Text != string(want) {
-				t.Errorf("got:\n%s\nwant:\n%s", p.Text, want)
+			if got != string(want) {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
+	}
+}
+
+func TestPromptSpec(t *testing.T) {
+	f := Prompt("o/r", fixture{})
+	p, err := f(context.Background(), decide.Decision{Number: 7, Action: "spawn issue worker"})
+	if err != nil || p.Spec != (Spec{Branch: "claude/issue-7-fixture-issue-7"}) {
+		t.Errorf("issue spec = %+v (%v)", p.Spec, err)
+	}
+	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn PR worker"})
+	if err != nil || p.Spec != (Spec{Head: "claude/issue-7-thing", Base: "main"}) {
+		t.Errorf("pr spec = %+v (%v)", p.Spec, err)
+	}
+	p, err = f(context.Background(), decide.Decision{Number: 9, Action: "spawn discussion worker"})
+	if err != nil || p.Spec != (Spec{}) {
+		t.Errorf("discussion spec = %+v (%v)", p.Spec, err)
+	}
+}
+
+func TestSlug(t *testing.T) {
+	for title, want := range map[string]string{
+		"Put issue context in worker prompts": "put-issue-context-in-worker-prompts",
+		"Fix the  (very) bad bug!":            "fix-the-very-bad-bug",
+		"ALL CAPS":                            "all-caps",
+		"":                                    "issue",
+		"A really long title that goes on and on and on and on": "a-really-long-title-that-goes-on-and-on",
+	} {
+		if got := slug(title); got != want {
+			t.Errorf("slug(%q) = %q, want %q", title, got, want)
+		}
 	}
 }
 

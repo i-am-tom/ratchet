@@ -8,7 +8,10 @@ import (
 	"io"
 	"os"
 	"strings"
+	"syscall"
 	"text/tabwriter"
+	"unicode/utf8"
+	"unsafe"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 )
@@ -64,7 +67,7 @@ func DryRun(ctx context.Context, a Adapter, r decide.Running, w io.Writer) error
 	if err != nil {
 		return fmt.Errorf("snapshot: %w", err)
 	}
-	report(w, decide.Decide(snap, r), nil)
+	report(w, snap, decide.Decide(snap, r), nil)
 	return nil
 }
 
@@ -84,7 +87,7 @@ func perform(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, ds
 			results[i] = "done"
 		}
 	}
-	report(w, ds, results)
+	report(w, snap, ds, results)
 	return errors.Join(errs...)
 }
 
@@ -158,30 +161,60 @@ func Terminal(w io.Writer) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-func report(w io.Writer, ds []decide.Decision, results []string) {
-	io.WriteString(w, render(ds, results, Terminal(w)))
+func report(w io.Writer, snap decide.Snapshot, ds []decide.Decision, results []string) {
+	io.WriteString(w, render(snap, ds, results, Terminal(w), width(w)))
 }
 
-func render(ds []decide.Decision, results []string, pretty bool) string {
-	var buf bytes.Buffer
-	tw := tabwriter.NewWriter(&buf, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "KIND\tNUMBER\tSEEN\tDECISION\tRESULT")
+func width(w io.Writer) int {
+	f, ok := w.(*os.File)
+	if !ok {
+		return 0
+	}
+	var ws struct{ row, col, x, y uint16 }
+	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws))); errno != 0 {
+		return 0
+	}
+	return int(ws.col)
+}
+
+func title(s decide.Snapshot, d decide.Decision) string {
+	switch d.Kind {
+	case "issue":
+		for _, i := range s.Issues {
+			if i.Number == d.Number {
+				return i.Title
+			}
+		}
+	case "pr":
+		for _, p := range s.PRs {
+			if p.Number == d.Number {
+				return p.Title
+			}
+		}
+	}
+	return "-"
+}
+
+func render(snap decide.Snapshot, ds []decide.Decision, results []string, pretty bool, cols int) string {
+	titles, longest := make([]string, len(ds)), 0
 	for i, d := range ds {
-		seen := "-"
-		if d.LastComment != 0 {
-			seen = fmt.Sprint(d.LastComment)
-		}
-		decision := d.Action
-		if d.Detail != "" {
-			decision += ": " + d.Detail
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", d.Kind, d.Name(), seen, decision, result(results, i))
+		titles[i] = title(snap, d)
+		longest = max(longest, utf8.RuneCountInString(titles[i]))
 	}
-	tw.Flush()
+	table := tabulate(ds, titles, results)
+	if over := widest(table) - cols; cols > 0 && over > 0 {
+		budget := max(longest-over, 6)
+		for i, t := range titles {
+			if r := []rune(t); len(r) > budget {
+				titles[i] = string(r[:budget-1]) + "…"
+			}
+		}
+		table = tabulate(ds, titles, results)
+	}
 	if !pretty {
-		return buf.String()
+		return table
 	}
-	lines := strings.SplitAfter(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	lines := strings.SplitAfter(strings.TrimSuffix(table, "\n"), "\n")
 	var out strings.Builder
 	out.WriteString(bold + strings.TrimSuffix(lines[0], "\n") + reset + "\n")
 	for i, line := range lines[1:] {
@@ -196,6 +229,33 @@ func render(ds []decide.Decision, results []string, pretty bool) string {
 		out.WriteString(line + "\n")
 	}
 	return out.String()
+}
+
+func tabulate(ds []decide.Decision, titles, results []string) string {
+	var buf bytes.Buffer
+	tw := tabwriter.NewWriter(&buf, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "KIND\tNUMBER\tTITLE\tSEEN\tDECISION\tRESULT")
+	for i, d := range ds {
+		seen := "-"
+		if d.LastComment != 0 {
+			seen = fmt.Sprint(d.LastComment)
+		}
+		decision := d.Action
+		if d.Detail != "" {
+			decision += ": " + d.Detail
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", d.Kind, d.Name(), titles[i], seen, decision, result(results, i))
+	}
+	tw.Flush()
+	return buf.String()
+}
+
+func widest(table string) int {
+	n := 0
+	for line := range strings.Lines(table) {
+		n = max(n, utf8.RuneCountInString(strings.TrimSuffix(line, "\n")))
+	}
+	return n
 }
 
 func result(results []string, i int) string {

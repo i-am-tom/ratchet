@@ -25,7 +25,7 @@ func TestNoSubcommand(t *testing.T) {
 	}
 }
 
-const spawnable = `{"number":1,"author":{"login":"owner"},"body":"Do it","comments":{"nodes":[]},"subIssues":{"nodes":[]},"closedByPullRequestsReferences":{"nodes":[]},"blockedBy":{"nodes":[]}}`
+const spawnable = `{"number":1,"author":{"login":"owner"},"title":"Do it","body":"Do it","comments":{"nodes":[]},"subIssues":{"nodes":[]},"closedByPullRequestsReferences":{"nodes":[]},"blockedBy":{"nodes":[]}}`
 
 func fakeGitHub(t *testing.T, issues string) string {
 	responses := map[string]string{
@@ -85,7 +85,7 @@ func TestOnceDryRun(t *testing.T) {
 	if code := run(context.Background(), args, fakeGitHub(t, spawnable), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
-	if !regexp.MustCompile(`issue +#1 +- +spawn issue worker +-\n`).MatchString(stdout.String()) {
+	if !regexp.MustCompile(`issue +#1 +Do it +- +spawn issue worker +-\n`).MatchString(stdout.String()) {
 		t.Errorf("stdout:\n%s", stdout.String())
 	}
 	if !strings.HasPrefix(stdout.String(), "ratchet ") {

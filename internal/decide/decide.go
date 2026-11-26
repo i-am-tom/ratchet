@@ -106,6 +106,7 @@ type Decision struct {
 	State       string
 	Adopt       []string
 	Stacked     bool
+	Covers      []int
 }
 
 func (d Decision) Name() string {
@@ -119,6 +120,9 @@ func (d Decision) String() string {
 	s := fmt.Sprintf("%s %s: %s", d.Kind, d.Name(), d.Action)
 	if d.Detail != "" {
 		s += ": " + d.Detail
+	}
+	if len(d.Covers) > 0 {
+		s += ", covers " + Refs(d.Covers)
 	}
 	if d.LastComment != 0 {
 		s += fmt.Sprintf(" (seen %d)", d.LastComment)
@@ -390,7 +394,13 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return Decision{Action: "retarget", Detail: s.mergedBase(p)}
 	}
 	if why := s.outstanding(p); len(why) > 0 {
-		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+		d := Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+		if p.Mergeable == "no" {
+			for k, n := s.above(p), 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
+				d.Covers = append(d.Covers, s.PRs[k].Number)
+			}
+		}
+		return d
 	}
 	if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
 		return Decision{Action: "request re-review"}
@@ -551,6 +561,14 @@ func (s Snapshot) redDefault() (Decision, bool) {
 		}
 	}
 	return Decision{Kind: "branch", Ref: s.Default.Name, Action: "open issue", Detail: s.Default.Check}, true
+}
+
+func Refs(ns []int) string {
+	ss := make([]string, len(ns))
+	for k, n := range ns {
+		ss[k] = fmt.Sprintf("#%d", n)
+	}
+	return strings.Join(ss, ", ")
 }
 
 func skip(reason string) Decision {

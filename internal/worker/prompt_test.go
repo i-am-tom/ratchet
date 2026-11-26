@@ -81,12 +81,14 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 
 func TestPromptGolden(t *testing.T) {
 	for name, d := range map[string]decide.Decision{
-		"issue":        {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
-		"issue-new":    {Kind: "issue", Number: 8, Action: "spawn issue worker"},
-		"discussion":   {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
-		"stack":        {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
-		"pr":           {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
-		"pr-conflicts": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
+		"issue":                {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
+		"issue-new":            {Kind: "issue", Number: 8, Action: "spawn issue worker"},
+		"discussion":           {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
+		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
+		"pr":                   {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
+		"pr-conflicts":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
+		"pr-conflicts-stacked": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
+		"rebase":               {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, err := Prompt("o/r", fixture{})(context.Background(), d)
@@ -94,12 +96,15 @@ func TestPromptGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			var conflicts []string
-			if name == "pr-conflicts" {
+			if strings.HasPrefix(name, "pr-conflicts") || name == "rebase" {
 				conflicts = []string{"a.go", "b.go"}
 			}
 			render := p.Render
 			if d.Action == "spawn stack worker" {
 				render = func([]string) (string, error) { return p.Layers[0].Render() }
+			}
+			if name == "rebase" {
+				render = func(cs []string) (string, error) { return p.Rebase("claude/issue-13-next", cs) }
 			}
 			got, err := render(conflicts)
 			if err != nil {

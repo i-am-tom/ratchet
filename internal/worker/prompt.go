@@ -13,7 +13,7 @@ import (
 //go:embed prompts/*.tmpl
 var prompts embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"join": strings.Join}).ParseFS(prompts, "prompts/*.tmpl"))
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"join": strings.Join, "refs": decide.Refs}).ParseFS(prompts, "prompts/*.tmpl"))
 
 type Prompted struct {
 	Numbers []int
@@ -22,6 +22,7 @@ type Prompted struct {
 	Adopt   []string
 	Layers  []Layer
 	Render  func(conflicts []string) (string, error)
+	Rebase  func(branch string, conflicts []string) (string, error)
 }
 
 type Layer struct {
@@ -43,6 +44,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			Issue     *IssueContext
 			PR        *PRContext
 			Conflicts []string
+			Branch    string
 			Layer     *Layer
 			decide.Decision
 		}{Repo: repo, Decision: d}
@@ -92,6 +94,12 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 				p.Numbers = append(p.Numbers, i.Number)
 			}
 			p.Spec = Spec{Head: pc.Head, Base: pc.Base, Stacked: d.Stacked}
+			p.Rebase = func(branch string, conflicts []string) (string, error) {
+				data.Branch, data.Conflicts = branch, conflicts
+				var b strings.Builder
+				err := templates.ExecuteTemplate(&b, "rebase.tmpl", data)
+				return b.String(), err
+			}
 		}
 		p.Render = func(conflicts []string) (string, error) {
 			data.Conflicts = conflicts

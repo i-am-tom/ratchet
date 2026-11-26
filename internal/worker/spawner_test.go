@@ -554,9 +554,98 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	want := []string{"stack checkout feat", "stack rebase", "stack push"}
+	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack push"}
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+}
+
+func TestStackedPRWorkerResolvesLayersAbove(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	write := func(content string) {
+		if err := os.WriteFile(filepath.Join(up, "file.txt"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(t, up, "git", "add", ".")
+	}
+	write("main version\n")
+	commit(t, up, "main change")
+	run(t, up, "git", "push", "-q", "origin", "main")
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	write("feat version\n")
+	commit(t, up, "feat change")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+	run(t, up, "git", "checkout", "-q", "-b", "feat2", "feat")
+	write("feat2 v1\n")
+	commit(t, up, "feat2 first")
+	write("feat2 v2\n")
+	commit(t, up, "feat2 second")
+	run(t, up, "git", "push", "-q", "origin", "feat2")
+	run(t, w.Checkout, "git", "fetch", "-q", "origin", "feat2:feat2")
+
+	dir := t.TempDir()
+	ghLog := filepath.Join(dir, "gh.log")
+	base := filepath.Join(dir, "base")
+	gh := `#!/bin/sh
+echo "$@" >> ` + ghLog + `
+if [ "$1" = "stack" ] && [ "$2" = "rebase" ]; then
+	[ -f ` + base + ` ] || git rev-parse feat > ` + base + `
+	git merge-base --is-ancestor origin/main feat ||
+		git -c user.name=t -c user.email=t@t rebase origin/main feat >/dev/null 2>&1 || exit 1
+	git merge-base --is-ancestor feat feat2 ||
+		git -c user.name=t -c user.email=t@t rebase --onto feat "$(cat ` + base + `)" feat2 >/dev/null 2>&1 || exit 1
+fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	prompts := filepath.Join(dir, "prompts")
+	count := filepath.Join(dir, "count")
+	script := `cat >> ` + prompts + `; printf '\n----\n' >> ` + prompts + `
+n=$(($(cat ` + count + ` 2>/dev/null || echo 0) + 1)); echo $n > ` + count + `
+printf "resolved %s\n" $n > file.txt`
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number},
+			Spec:    Spec{Head: "feat", Base: "main", Stacked: true},
+			Title:   "Fix the thing",
+			Render:  func(cs []string) (string, error) { return "work: " + strings.Join(cs, ","), nil },
+			Rebase: func(branch string, cs []string) (string, error) {
+				return "rebase " + branch + ": " + strings.Join(cs, ","), nil
+			},
+		}, nil
+	}
+	s := New(w, []string{"sh", "-c", script}, 2, prPrompt, &poster{})
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if got := s.Running().Failed[0].Status; got != "exit status 0" {
+		t.Fatalf("status = %q", got)
+	}
+	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack rebase", "stack push"}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	data, err := os.ReadFile(prompts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "work: file.txt\n----\nrebase feat2: file.txt\n----\nrebase feat2: file.txt\n----\n" {
+		t.Errorf("prompts:\n%s", got)
+	}
+	if got, main := run(t, w.Checkout, "git", "rev-parse", "feat~1"), run(t, w.Checkout, "git", "rev-parse", "origin/main"); got != main {
+		t.Errorf("feat~1 = %s, want %s (feat not rebased onto main)", got, main)
+	}
+	if got, feat := run(t, w.Checkout, "git", "rev-parse", "feat2~2"), run(t, w.Checkout, "git", "rev-parse", "feat"); got != feat {
+		t.Errorf("feat2~2 = %s, want %s (feat2 not rebased onto new feat)", got, feat)
+	}
+	if got := run(t, w.Checkout, "git", "show", "feat2:file.txt"); got != "resolved 3" {
+		t.Errorf("feat2 file.txt = %q", got)
 	}
 }
 

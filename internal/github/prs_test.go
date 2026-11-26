@@ -115,4 +115,18 @@ func TestSnapshotLinksClosingPRs(t *testing.T) {
 	if got := s.Issues[0].PRs; !reflect.DeepEqual(got, []int{10, 12}) {
 		t.Errorf("issue #4 PRs = %v, want [10 12]", got)
 	}
+	for _, p := range s.PRs {
+		var want []decide.Issue
+		if p.Number == 10 || p.Number == 12 {
+			want = []decide.Issue{s.Issues[0]}
+		}
+		if !reflect.DeepEqual(p.Closes, want) {
+			t.Errorf("PR #%d Closes = %+v, want %+v", p.Number, p.Closes, want)
+		}
+	}
+	for _, d := range decide.Decide(s, decide.Running{}) {
+		if d.Kind == "pr" && d.Number == 12 && (d.Action != "spawn PR worker" || d.Detail != "new comment") {
+			t.Errorf("PR #12 decision = %s", d)
+		}
+	}
 }

@@ -53,7 +53,10 @@ func TestSnapshotIssues(t *testing.T) {
 				Number: 4,
 				Author: "friend",
 				Body:   "Linked",
-				PRs:    []int{10},
+				Comments: []decide.Comment{
+					{ID: 3456789014, Author: "owner", Body: "Any update?", At: time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)},
+				},
+				PRs: []int{10},
 			},
 		},
 	}

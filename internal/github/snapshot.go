@@ -80,6 +80,11 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 						s.Issues[k].PRs = append(s.Issues[k].PRs, n)
 					}
 				}
+				for j := range s.PRs {
+					if slices.Contains(s.Issues[k].PRs, s.PRs[j].Number) {
+						s.PRs[j].Closes = append(s.PRs[j].Closes, s.Issues[k])
+					}
+				}
 			}
 			s.Merged, err = c.merged(ctx)
 			return s, err

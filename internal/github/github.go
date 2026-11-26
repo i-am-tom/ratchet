@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 
@@ -23,11 +24,17 @@ type Client struct {
 	footer  string
 }
 
-type auth string
+type auth struct {
+	token string
+	host  string
+}
 
-func (t auth) RoundTrip(r *http.Request) (*http.Response, error) {
+func (a auth) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Host != a.host {
+		return http.DefaultTransport.RoundTrip(r)
+	}
 	r = r.Clone(r.Context())
-	r.Header.Set("Authorization", "Bearer "+string(t))
+	r.Header.Set("Authorization", "Bearer "+a.token)
 	resp, err := http.DefaultTransport.RoundTrip(r)
 	if err == nil && resp.StatusCode == http.StatusUnauthorized {
 		resp.Body.Close()
@@ -36,13 +43,17 @@ func (t auth) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-func New(ctx context.Context, url string, c *config.Config) (*Client, error) {
+func New(ctx context.Context, api string, c *config.Config) (*Client, error) {
 	owner, name, _ := strings.Cut(c.Repo, "/")
-	hc := &http.Client{Transport: auth(c.Token)}
+	u, err := url.Parse(api)
+	if err != nil {
+		return nil, err
+	}
+	hc := &http.Client{Transport: auth{token: c.Token, host: u.Host}}
 	cl := &Client{
-		gql:     githubv4.NewEnterpriseClient(url, hc),
+		gql:     githubv4.NewEnterpriseClient(api, hc),
 		http:    hc,
-		rest:    strings.TrimSuffix(url, "/graphql") + "/repos/" + c.Repo,
+		rest:    strings.TrimSuffix(api, "/graphql") + "/repos/" + c.Repo,
 		owner:   owner,
 		name:    name,
 		Owner:   c.Owner,

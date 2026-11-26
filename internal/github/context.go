@@ -164,6 +164,9 @@ func (c *Client) PRContext(ctx context.Context, n int, last int64) (worker.PRCon
 	if pc.Diff, err = c.diff(ctx, p.BaseRefName, p.HeadRefOid); err != nil {
 		return worker.PRContext{}, err
 	}
+	if pc.Failures, err = c.failures(ctx, p.HeadRefOid); err != nil {
+		return worker.PRContext{}, err
+	}
 	return pc, nil
 }
 

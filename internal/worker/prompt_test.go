@@ -70,6 +70,10 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 			Body:     "Do the thing.",
 			Comments: []Comment{{ID: 1000, Author: "owner", Body: "Please.", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)}},
 		}},
+		Failures: []CheckFailure{
+			{Name: "test", Log: "--- FAIL: TestThing\nFAIL"},
+			{Name: "external-lint", Summary: "2 problems", URL: "https://ci.example/run/1"},
+		},
 	}, nil
 }
 

@@ -14,14 +14,22 @@ type Snapshot struct {
 	Bot     string   `yaml:"bot"`
 	Owner   string   `yaml:"owner"`
 	Trusted []string `yaml:"trusted"`
+	Default Branch   `yaml:"default"`
 	Issues  []Issue  `yaml:"issues"`
 	PRs     []PR     `yaml:"prs"`
 	Merged  []PR     `yaml:"merged"`
 }
 
+type Branch struct {
+	Name  string `yaml:"name"`
+	CI    string `yaml:"ci"`
+	Check string `yaml:"check"`
+}
+
 type Issue struct {
 	Number    int        `yaml:"number"`
 	Author    string     `yaml:"author"`
+	Title     string     `yaml:"title"`
 	Body      string     `yaml:"body"`
 	Comments  []Comment  `yaml:"comments"`
 	SubIssues []SubIssue `yaml:"sub_issues"`
@@ -120,6 +128,9 @@ func (d Decision) String() string {
 
 func Decide(s Snapshot, r Running) []Decision {
 	var ds []Decision
+	if d, ok := s.redDefault(); ok {
+		ds = append(ds, d)
+	}
 	for _, i := range s.Issues {
 		d := s.failed(r, "issue", i.Number, issue(s, r, i))
 		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
@@ -384,6 +395,9 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
 		return Decision{Action: "request re-review"}
 	}
+	if s.baseRed(p) {
+		return skip("base branch is red")
+	}
 	if s.approved(p) {
 		switch b := s.below(p); {
 		case p.CI != "success":
@@ -405,7 +419,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 
 func (s Snapshot) outstanding(p PR) []string {
 	var why []string
-	if p.CI == "failure" {
+	if p.CI == "failure" && !s.baseRed(p) {
 		why = append(why, "CI failed")
 	}
 	if p.Mergeable == "no" {
@@ -513,6 +527,30 @@ func (s Snapshot) approved(p PR) bool {
 		}
 	}
 	return v.State == "APPROVED"
+}
+
+func (s Snapshot) baseRed(p PR) bool {
+	return p.CI == "failure" && p.Base == s.Default.Name && s.Default.CI == "failure"
+}
+
+func BaseIssueTitle(branch, check string) string {
+	t := "CI is failing on " + branch
+	if check != "" {
+		t += ": " + check
+	}
+	return t
+}
+
+func (s Snapshot) redDefault() (Decision, bool) {
+	if s.Default.CI != "failure" {
+		return Decision{}, false
+	}
+	for _, i := range s.Issues {
+		if strings.HasPrefix(i.Title, BaseIssueTitle(s.Default.Name, "")) {
+			return Decision{}, false
+		}
+	}
+	return Decision{Kind: "branch", Ref: s.Default.Name, Action: "open issue", Detail: s.Default.Check}, true
 }
 
 func skip(reason string) Decision {

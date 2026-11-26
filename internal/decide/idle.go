@@ -15,6 +15,7 @@ var reasons = map[string]bool{
 	"part of #N":                           true,
 	"waiting for #N to merge":              true,
 	"worker failed":                        true,
+	"base branch is red":                   true,
 	"worker running":                       false,
 	"waiting for a worker slot":            false,
 	"worker running on #N":                 false,

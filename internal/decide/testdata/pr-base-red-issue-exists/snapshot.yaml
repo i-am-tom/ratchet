@@ -1,0 +1,18 @@
+# While an issue for the red default branch is open, Ratchet doesn't open another and the red PR keeps skipping
+bot: ratchet-bot
+owner: owner
+default:
+  name: main
+  ci: failure
+  check: test
+issues:
+  - number: 5
+    author: ratchet-bot
+    title: "CI is failing on main: test"
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+    mergeable: yes

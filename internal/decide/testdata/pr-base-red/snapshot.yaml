@@ -1,0 +1,20 @@
+# A PR whose CI failed on a red default branch skips instead of spawning a worker, and Ratchet opens one issue for the red base
+bot: ratchet-bot
+owner: owner
+default:
+  name: main
+  ci: failure
+  check: test
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+    mergeable: yes
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: failure
+    mergeable: no

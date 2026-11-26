@@ -1,0 +1,3 @@
+branch main: open issue: test
+pr #1: skip: base branch is red
+pr #2: spawn PR worker: conflicts

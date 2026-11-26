@@ -132,35 +132,39 @@ flowchart TD
     pr13{"s.approved(p)"}
     pr13 -->|yes| pr12
     pr13 -->|no| pr2
-    pr14("Decision{Action: #quot;request re-review#quot;}")
-    pr15{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr14("skip(#quot;base branch is red#quot;)")
+    pr15{"s.baseRed(p)"}
     pr15 -->|yes| pr14
     pr15 -->|no| pr13
-    pr16["v := s.LatestReview(p)"]
-    pr16 --> pr15
-    pr17("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}")
-    pr18{"len(why) #gt; 0"}
-    pr18 -->|yes| pr17
-    pr18 -->|no| pr16
-    pr19["why := s.outstanding(p)"]
-    pr19 --> pr18
-    pr20("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
-    pr21{"s.mergedBase(p) != #quot;#quot;"}
-    pr21 -->|yes| pr20
-    pr21 -->|no| pr19
-    pr22("skip(#quot;worker running#quot;)")
-    pr23{"slices.Contains(r.PRs, p.Number)"}
+    pr16("Decision{Action: #quot;request re-review#quot;}")
+    pr17{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr17 -->|yes| pr16
+    pr17 -->|no| pr15
+    pr18["v := s.LatestReview(p)"]
+    pr18 --> pr17
+    pr19("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}")
+    pr20{"len(why) #gt; 0"}
+    pr20 -->|yes| pr19
+    pr20 -->|no| pr18
+    pr21["why := s.outstanding(p)"]
+    pr21 --> pr20
+    pr22("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
+    pr23{"s.mergedBase(p) != #quot;#quot;"}
     pr23 -->|yes| pr22
     pr23 -->|no| pr21
-    pr24("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
-    pr25{"n != 0"}
+    pr24("skip(#quot;worker running#quot;)")
+    pr25{"slices.Contains(r.PRs, p.Number)"}
     pr25 -->|yes| pr24
     pr25 -->|no| pr23
-    pr26("skip(#quot;untrusted author#quot;)")
-    pr27{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr26("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
+    pr27{"n != 0"}
     pr27 -->|yes| pr26
     pr27 -->|no| pr25
-    pr28["n := s.stackOf(r, p.Number)"]
-    pr28 --> pr27
-    pr_start --> pr28
+    pr28("skip(#quot;untrusted author#quot;)")
+    pr29{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr29 -->|yes| pr28
+    pr29 -->|no| pr27
+    pr30["n := s.stackOf(r, p.Number)"]
+    pr30 --> pr29
+    pr_start --> pr30
   end

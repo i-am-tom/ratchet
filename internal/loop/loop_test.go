@@ -60,6 +60,10 @@ func (f *fake) Comment(_ context.Context, n int, body string) (int64, error) {
 	return 42, f.record(fmt.Sprintf("comment #%d %s", n, body))
 }
 
+func (f *fake) OpenIssue(_ context.Context, title, body string) error {
+	return f.record("open issue " + title)
+}
+
 func (f *fake) Running() decide.Running { return f.running }
 
 func (f *fake) Reported(kind string, n int, comment int64) {
@@ -93,6 +97,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 14, Action: "merge"},
 	{Kind: "pr", Number: 15, Action: "merge stacked"},
 	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1, log pr-16.log"},
+	{Kind: "branch", Ref: "main", Action: "open issue", Detail: "test"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -118,6 +123,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge stacked #15 fff",
 		"comment #16 The last worker here exited without changing anything (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
 		"reported pr #16 42",
+		"open issue CI is failing on main: test",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -137,6 +143,7 @@ pr      #13       -     retarget: main                                      done
 pr      #14       -     merge                                               done
 pr      #15       -     merge stacked                                       done
 pr      #16       -     report failed worker: exit status 1, log pr-16.log  done
+branch  main      -     open issue: test                                    done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

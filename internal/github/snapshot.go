@@ -29,6 +29,7 @@ type refs struct{ Nodes []ref }
 type issue struct {
 	Number                         int
 	Author                         actor
+	Title                          string
 	Body                           string
 	Labels                         struct{ Nodes []struct{ Name string } } `graphql:"labels(first: 25)"`
 	Comments                       struct{ Nodes []comment }               `graphql:"comments(last: 100)"`
@@ -50,6 +51,24 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 				PageInfo pageInfo
 				Nodes    []issue
 			} `graphql:"issues(states: OPEN, first: 50, after: $cursor)"`
+			DefaultBranchRef struct {
+				Name   string
+				Target struct {
+					Commit struct {
+						StatusCheckRollup *struct {
+							State    string
+							Contexts struct {
+								Nodes []struct {
+									CheckRun struct {
+										Name       string
+										Conclusion string
+									} `graphql:"... on CheckRun"`
+								}
+							} `graphql:"contexts(first: 100)"`
+						}
+					} `graphql:"... on Commit"`
+				}
+			}
 		} `graphql:"repository(owner: $owner, name: $name)"`
 	}
 	vars := map[string]any{
@@ -60,6 +79,16 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 	for {
 		if err := c.gql.Query(ctx, &q, vars); err != nil {
 			return s, err
+		}
+		s.Default = decide.Branch{Name: q.Repository.DefaultBranchRef.Name}
+		if r := q.Repository.DefaultBranchRef.Target.Commit.StatusCheckRollup; r != nil {
+			s.Default.CI = ci(r.State)
+			for _, n := range r.Contexts.Nodes {
+				if n.CheckRun.Conclusion == "FAILURE" {
+					s.Default.Check = n.CheckRun.Name
+					break
+				}
+			}
 		}
 		for _, i := range q.Repository.Issues.Nodes {
 			is, err := toIssue(i)
@@ -98,7 +127,7 @@ func toIssue(i issue) (decide.Issue, error) {
 	if err != nil {
 		return decide.Issue{}, err
 	}
-	is := decide.Issue{Number: i.Number, Author: i.Author.Login, Body: i.Body, Comments: cs}
+	is := decide.Issue{Number: i.Number, Author: i.Author.Login, Title: i.Title, Body: i.Body, Comments: cs}
 	for _, r := range i.SubIssues.Nodes {
 		is.SubIssues = append(is.SubIssues, decide.SubIssue{Number: r.Number, State: strings.ToLower(r.State)})
 	}

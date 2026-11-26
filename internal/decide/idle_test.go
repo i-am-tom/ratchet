@@ -18,6 +18,7 @@ func TestIdleReasons(t *testing.T) {
 		"part of #1":                           true,
 		"waiting for #2 to merge":              true,
 		"worker failed":                        true,
+		"base branch is red":                   true,
 		"worker running":                       false,
 		"waiting for a worker slot":            false,
 		"worker running on #4, #10":            false,

@@ -1,6 +1,6 @@
 # An approved, green, mergeable draft is merged rather than only marked ready, alone or as the bottom of a stack
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

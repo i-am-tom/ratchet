@@ -1,6 +1,6 @@
 # A trusted, unblocked, unanswered issue with no PR and no worker spawns an issue worker
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

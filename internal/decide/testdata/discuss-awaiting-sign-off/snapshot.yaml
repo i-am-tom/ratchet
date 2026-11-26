@@ -1,6 +1,6 @@
 # An owner comment on an issue or parent awaiting sign-off spawns a discussion worker, unless one is running or the bot spoke last
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: ratchet-bot

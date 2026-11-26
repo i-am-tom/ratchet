@@ -1,6 +1,6 @@
 # A parent spawns no stack worker while any worker runs on it or on a sub-issue's PR
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

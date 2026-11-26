@@ -1,6 +1,6 @@
 # A worker-running skip on an approved PR carries the approval unless the diff changed since
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

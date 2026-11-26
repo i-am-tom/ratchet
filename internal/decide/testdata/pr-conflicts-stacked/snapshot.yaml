@@ -1,6 +1,6 @@
 # A conflicting stack layer spawns one PR worker covering it and every layer above
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

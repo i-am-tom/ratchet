@@ -1,6 +1,6 @@
 # A parent whose sub-issues are all closed is closed with a summary of them
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

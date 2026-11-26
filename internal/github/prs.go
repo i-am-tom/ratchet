@@ -121,7 +121,7 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, map[int][]int, error) {
 
 func (c *Client) behind(ctx context.Context, p *decide.PR) error {
 	approved := slices.ContainsFunc(p.Reviews, func(r decide.Review) bool {
-		return r.Author == c.Owner && r.State == "APPROVED"
+		return slices.Contains(c.Trusted, r.Author) && r.State == "APPROVED"
 	})
 	if p.CI != "success" || p.Mergeable != "yes" || !approved {
 		return nil
@@ -187,7 +187,7 @@ func toPR(p pr) (decide.PR, error) {
 
 func (c *Client) stale(ctx context.Context, p *decide.PR, ps []decide.PR) error {
 	for i, r := range p.Reviews {
-		if r.Author != c.Owner || r.State != "APPROVED" || r.Commit == "" || r.Commit == p.SHA {
+		if !slices.Contains(c.Trusted, r.Author) || r.State != "APPROVED" || r.Commit == "" || r.Commit == p.SHA {
 			continue
 		}
 		up := above(ps, p.Head)

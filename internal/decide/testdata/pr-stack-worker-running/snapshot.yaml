@@ -1,6 +1,6 @@
 # A sub-issue's PR gets no PR worker while its parent's stack worker is running
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

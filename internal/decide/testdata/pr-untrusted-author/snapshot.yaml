@@ -1,6 +1,6 @@
 # A PR by an untrusted author never spawns a PR worker
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: stranger

@@ -1,6 +1,6 @@
 # A merged bottom layer's branch is kept while the next layer still targets it, and that layer is retargeted to the merged layer's base
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 2
     author: ratchet-bot

@@ -1,6 +1,6 @@
 # A PR whose CI failed on its head SHA spawns a PR worker
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

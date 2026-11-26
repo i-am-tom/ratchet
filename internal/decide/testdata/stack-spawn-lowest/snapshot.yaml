@@ -1,6 +1,6 @@
 # Only the lowest layer of a stack needing work spawns a PR worker, the rest of the stack is busy, other stacks are independent
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

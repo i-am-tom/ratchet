@@ -1,6 +1,6 @@
 # A stack with no layer needing work leaves every layer to the later rules
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

@@ -71,7 +71,7 @@ func writeConfig(t *testing.T, command string) string {
 		}
 	}
 	path := filepath.Join(dir, "ratchet.yaml")
-	if err := os.WriteFile(path, []byte("repo: acme/widgets\nowner: owner\ncheckout: "+dir+"\nworker:\n  command: "+command+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("repo: acme/widgets\ntrusted: [owner]\ncheckout: "+dir+"\nworker:\n  command: "+command+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path

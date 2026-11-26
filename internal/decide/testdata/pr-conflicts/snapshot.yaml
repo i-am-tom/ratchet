@@ -1,6 +1,6 @@
 # A PR that conflicts with its base spawns a PR worker, listing every reason
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

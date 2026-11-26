@@ -62,7 +62,7 @@ func (c *Client) RequestReReview(ctx context.Context, n int, review int64, from,
 	if err != nil {
 		return err
 	}
-	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/pulls/%d/requested_reviewers", n), map[string][]string{"reviewers": {c.Owner}})
+	err = c.do(ctx, http.MethodPost, fmt.Sprintf("/pulls/%d/requested_reviewers", n), map[string][]string{"reviewers": c.Trusted})
 	if err != nil {
 		return err
 	}

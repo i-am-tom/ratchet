@@ -1,6 +1,6 @@
 # An issue with a worker already running is skipped
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

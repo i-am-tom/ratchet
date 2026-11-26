@@ -1,6 +1,6 @@
 # Once the next layer is retargeted, the merged bottom layer's branch is deleted; merged branches that aren't ours are left alone
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 2
     author: ratchet-bot

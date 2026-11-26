@@ -1,6 +1,6 @@
 # At most one PR merges into a base per iteration; other merges and branch updates into it wait for CI on the new base
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

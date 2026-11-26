@@ -1,6 +1,6 @@
 # A PR with a worker running is skipped even when work is outstanding
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

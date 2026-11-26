@@ -1,6 +1,6 @@
 # An owner comment after approving falls back to the PR worker, and is not merged even once the bot has answered
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

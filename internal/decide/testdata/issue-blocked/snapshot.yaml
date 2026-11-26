@@ -1,6 +1,6 @@
 # An issue blocked by an open issue is skipped
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

@@ -1,6 +1,6 @@
 # An owner reply after the failure report counts as a change, so the worker is respawned
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

@@ -1,6 +1,6 @@
 # An issue opened by the bot waits for the owner's ready label before a worker is spawned
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: ratchet-bot

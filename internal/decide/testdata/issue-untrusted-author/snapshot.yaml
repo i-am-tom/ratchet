@@ -1,7 +1,6 @@
 # Issues by untrusted authors are skipped, while trusted users, the owner and the bot are picked up
 bot: ratchet-bot
-owner: owner
-trusted: [friend]
+trusted: [owner, friend]
 issues:
   - number: 1
     author: stranger

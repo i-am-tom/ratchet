@@ -80,7 +80,7 @@ func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 	return f.record(fmt.Sprintf("%s #%d", d.Action, d.Number))
 }
 
-var snap = decide.Snapshot{Owner: "owner", PRs: []decide.PR{
+var snap = decide.Snapshot{Trusted: []string{"owner"}, PRs: []decide.PR{
 	{Number: 7, SHA: "aaa", Title: "Add widgets"},
 	{Number: 8, SHA: "bbb", Title: "Fix gadgets"},
 	{Number: 14, SHA: "eee", Draft: true, Title: "Draft one"},

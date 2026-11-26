@@ -1,6 +1,6 @@
 # A PR with nothing outstanding awaits review
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: owner

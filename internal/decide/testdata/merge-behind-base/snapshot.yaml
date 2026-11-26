@@ -1,6 +1,6 @@
 # An approved green PR whose CI ran on an older base has its branch updated instead of merging
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot

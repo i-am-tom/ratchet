@@ -1,6 +1,6 @@
 # A parent opened by the bot spawns a stack worker without its own ready label; only its sub-issues need sign-off
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: ratchet-bot

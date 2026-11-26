@@ -1,6 +1,6 @@
 # Spawns beyond the free worker slots are skipped, and PR workers claim slots first
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

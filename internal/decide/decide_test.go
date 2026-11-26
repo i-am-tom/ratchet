@@ -33,7 +33,7 @@ func load(t *testing.T, dir string) golden {
 
 func TestStackWorkerAdoptsSubIssueBranches(t *testing.T) {
 	s := Snapshot{
-		Owner: "owner",
+		Trusted: []string{"owner"},
 		Issues: []Issue{
 			{Number: 1, Author: "owner", SubIssues: []SubIssue{{Number: 2, State: "open"}, {Number: 3, State: "open"}}},
 			{Number: 2, Author: "owner", PRs: []int{10}},
@@ -48,11 +48,11 @@ func TestStackWorkerAdoptsSubIssueBranches(t *testing.T) {
 }
 
 func TestPRWorkerStacked(t *testing.T) {
-	solo := Snapshot{Owner: "owner", PRs: []PR{{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"}}}
+	solo := Snapshot{Trusted: []string{"owner"}, PRs: []PR{{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"}}}
 	if d := Decide(solo, Running{})[0]; d.Action != "spawn PR worker" || d.Stacked {
 		t.Errorf("solo decision = %+v", d)
 	}
-	stacked := Snapshot{Owner: "owner", PRs: []PR{
+	stacked := Snapshot{Trusted: []string{"owner"}, PRs: []PR{
 		{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"},
 		{Number: 11, Author: "owner", Head: "b", Base: "a", CI: "failure"},
 	}}

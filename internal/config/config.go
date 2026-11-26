@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -18,7 +17,6 @@ type Worker struct {
 
 type Config struct {
 	Repo          string
-	Owner         string
 	Trusted       []string
 	Token         string
 	Checkout      string
@@ -31,7 +29,6 @@ type Config struct {
 
 type file struct {
 	Repo        string   `yaml:"repo"`
-	Owner       string   `yaml:"owner"`
 	Trusted     []string `yaml:"trusted"`
 	Checkout    string   `yaml:"checkout"`
 	Listen      string   `yaml:"listen"`
@@ -76,7 +73,6 @@ func Load(path string) (*Config, error) {
 
 	c := &Config{
 		Repo:          f.Repo,
-		Owner:         f.Owner,
 		Trusted:       f.Trusted,
 		Token:         token,
 		Checkout:      f.Checkout,
@@ -91,9 +87,6 @@ func Load(path string) (*Config, error) {
 	}
 	if c.Worker.MaxParallel == 0 {
 		c.Worker.MaxParallel = 4
-	}
-	if c.Owner != "" && !slices.Contains(c.Trusted, c.Owner) {
-		c.Trusted = append(c.Trusted, c.Owner)
 	}
 	if c.Checkout == "~" || strings.HasPrefix(c.Checkout, "~/") {
 		home, err := os.UserHomeDir()

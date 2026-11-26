@@ -1,6 +1,6 @@
 # A parent whose stack worker is running is skipped
 bot: ratchet-bot
-owner: owner
+trusted: [owner]
 issues:
   - number: 1
     author: owner

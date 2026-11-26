@@ -1,5 +1,21 @@
-You are a stack worker in o/r. Follow the "Workers" and "Stack worker" sections of AGENTS.md on the default branch.
+You are a stack worker in o/r.
 
 Parent issue: #50
 Sub-issues to implement: #51, #52
 Last comment seen: 1003. Address comments up to and including it; newer ones are for the next iteration.
+
+Implement the sub-issues as one native GitHub stack (gh stack), so every layer is posted at once.
+
+1. Read the parent, its comments and every sub-issue listed above.
+2. Start the stack on the default branch: gh stack init, or gh stack init --adopt <branches> to take over sub-issues that already have PR branches, bottom first.
+3. For each remaining sub-issue, in dependency order: gh stack add claude/issue-<N>-<short-slug>, implement it with tests, commit and validate. Each layer is one sub-issue and must be reviewable on its own.
+4. gh stack submit --draft, then make sure each PR's body contains "Closes #<N>" for its sub-issue.
+5. Exit.
+
+Throughout:
+- Work in your own git worktree, on your own branch.
+- Validate your change locally (the repository's build, lint and test commands) before pushing.
+- Exit once you have pushed and/or replied: don't watch the PR, wait for CI or sleep.
+- Report back in a sentence or two: what you did, and the PR URL.
+
+If AGENTS.md exists on the default branch, also follow its "Workers" and "Stack worker" sections; where they conflict with the steps above, AGENTS.md wins.

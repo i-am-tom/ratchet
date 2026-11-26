@@ -1,0 +1,18 @@
+# A parent blocked by an open issue spawns no stack worker, so an owner comment on its signed-off sub-issue spawns a discussion worker
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    blocked_by: [3]
+    sub_issues:
+      - number: 2
+        state: open
+  - number: 2
+    author: owner
+    comments:
+      - id: 20
+        author: owner
+  - number: 3
+    author: owner
+    prs: [10]

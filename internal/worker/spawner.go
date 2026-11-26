@@ -7,12 +7,14 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 )
@@ -21,6 +23,8 @@ var ErrFull = errors.New("max_parallel workers running")
 
 type Spawner struct {
 	Exited chan struct{}
+	Now    func() time.Time
+	Stderr io.Writer
 
 	worktrees   Worktrees
 	command     []string
@@ -35,6 +39,8 @@ type Spawner struct {
 func New(w Worktrees, command []string, token string, maxParallel int, prompt func(decide.Decision) (string, error)) *Spawner {
 	return &Spawner{
 		Exited:      make(chan struct{}, 1),
+		Now:         time.Now,
+		Stderr:      os.Stderr,
 		worktrees:   w,
 		command:     command,
 		token:       token,
@@ -122,7 +128,8 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	if err := os.MkdirAll(logs, 0o755); err != nil {
 		return err
 	}
-	log, err := os.Create(filepath.Join(logs, k+".log"))
+	path := filepath.Join(logs, k+"-"+s.Now().UTC().Format("20060102T150405Z")+".log")
+	log, err := os.Create(path)
 	if err != nil {
 		return err
 	}
@@ -134,18 +141,26 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 		return err
 	}
 	go func() {
-		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: log.Name()}
-		if err := cmd.Wait(); err != nil {
-			fmt.Fprintf(log, "ratchet: %v\n", err)
-			f.Status = err.Error()
+		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: path}
+		werr := cmd.Wait()
+		if werr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", werr)
+			f.Status = werr.Error()
 		}
 		if cmd.ProcessState != nil {
 			f.Status = cmd.ProcessState.String()
 		}
-		if err := s.worktrees.Remove(context.Background(), k); err != nil {
-			fmt.Fprintf(log, "ratchet: %v\n", err)
+		rerr := s.worktrees.Remove(context.Background(), k)
+		if rerr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", rerr)
 		}
 		log.Close()
+		if werr == nil && rerr == nil && os.Remove(path) == nil {
+			fmt.Fprintf(s.Stderr, "ratchet: %s %s\n", k, cmd.ProcessState)
+			f.Log = ""
+		} else {
+			fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, cmd.ProcessState, path)
+		}
 		s.finish(k, &f)
 	}()
 	return nil

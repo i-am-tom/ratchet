@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -29,7 +30,8 @@ func wait(t *testing.T, s *Spawner) {
 
 func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	w, head := setup(t)
-	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo $GH_TOKEN"}, "tok", 2, prompt)
+	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo $GH_TOKEN; exit 1"}, "tok", 2, prompt)
+	s.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
 	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker", State: "comment 1"}
 	if err := s.Spawn(context.Background(), d); err != nil {
 		t.Fatal(err)
@@ -38,8 +40,8 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 		t.Errorf("running = %+v", got)
 	}
 	wait(t, s)
-	log := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7.log")
-	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 0", Log: log}
+	log := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7-20260102T030405Z.log")
+	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 1", Log: log}
 	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after exit = %+v", got)
 	}
@@ -53,7 +55,7 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != 4 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "tok" {
+	if len(lines) != 5 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "tok" || lines[4] != "ratchet: exit status 1" {
 		t.Fatalf("log:\n%s", out)
 	}
 	if exists(lines[2]) {
@@ -147,5 +149,54 @@ func TestCheck(t *testing.T) {
 		if exists(filepath.Join(w.dir(), "check")) {
 			t.Errorf("%q: check worktree not removed", tc.command)
 		}
+		if exists(filepath.Join(w.Checkout, ".ratchet", "logs")) {
+			t.Errorf("%q: check left a log", tc.command)
+		}
+	}
+}
+
+func TestSpawnKeepsEveryRunsLog(t *testing.T) {
+	w, _ := setup(t)
+	s := New(w, []string{"sh", "-c", `cat; exit "$(ls "$0" | wc -l)"`, filepath.Join(w.Checkout, ".ratchet", "logs")}, "", 2, prompt)
+	var stderr bytes.Buffer
+	s.Stderr = &stderr
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}
+	for range 2 {
+		if err := s.Spawn(context.Background(), d); err != nil {
+			t.Fatal(err)
+		}
+		wait(t, s)
+		now = now.Add(time.Minute)
+	}
+	logs := filepath.Join(w.Checkout, ".ratchet", "logs")
+	first, second := filepath.Join(logs, "issue-7-20260102T030405Z.log"), filepath.Join(logs, "issue-7-20260102T030505Z.log")
+	for _, p := range []string{first, second} {
+		if out, err := os.ReadFile(p); err != nil || !strings.HasPrefix(string(out), "work on issue #7") {
+			t.Errorf("%s: %q, %v", p, out, err)
+		}
+	}
+	want := "ratchet: issue-7 exit status 1, log: " + first + "\nratchet: issue-7 exit status 2, log: " + second + "\n"
+	if stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestSpawnDeletesLogOfSuccessfulRun(t *testing.T) {
+	w, _ := setup(t)
+	s := New(w, []string{"sh", "-c", "cat"}, "", 2, prompt)
+	var stderr bytes.Buffer
+	s.Stderr = &stderr
+	s.Now = func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) }
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if p := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7-20260102T030405Z.log"); exists(p) {
+		t.Errorf("log of successful run kept: %s", p)
+	}
+	if want := "ratchet: issue-7 exit status 0\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }

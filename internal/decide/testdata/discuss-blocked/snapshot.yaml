@@ -1,0 +1,10 @@
+# An owner comment on a blocked issue spawns a discussion worker
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    blocked_by: [2]
+    comments:
+      - id: 10
+        author: owner

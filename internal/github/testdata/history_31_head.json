@@ -8,7 +8,8 @@
             {"oid": "9999999999999999999999999999999999999999", "associatedPullRequests": {"nodes": []}}
           ]
         }
-      }
+      },
+      "defaultBranchRef": {"target": {"history": {"nodes": [{"oid": "9999999999999999999999999999999999999999"}]}}}
     }
   }
 }

@@ -6,3 +6,4 @@ worker:
   command: [claude, -p]
   max_parallel: 4
 listen: 127.0.0.1:9000
+forward: true

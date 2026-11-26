@@ -2,6 +2,7 @@ repo: i-am-tom/ratchet
 owner: i-am-tom
 trusted: [i-am-tom]
 checkout: .
+forward: true
 worker:
   command: [claude, -p, --allowedTools, "Bash(git:*) Bash(gh:*) Bash(go:*) Edit Write Read"]
   max_parallel: 4

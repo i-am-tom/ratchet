@@ -24,6 +24,7 @@ type Config struct {
 	Checkout      string
 	Worker        Worker
 	Listen        string
+	Forward       bool
 	WebhookSecret string
 }
 
@@ -33,6 +34,7 @@ type file struct {
 	Trusted  []string `yaml:"trusted"`
 	Checkout string   `yaml:"checkout"`
 	Listen   string   `yaml:"listen"`
+	Forward  bool     `yaml:"forward"`
 	Worker   struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
@@ -62,6 +64,10 @@ func Load(path string) (*Config, error) {
 	if len(f.Worker.Command) == 0 {
 		return nil, errors.New("worker.command: empty")
 	}
+	secret := os.Getenv("RATCHET_WEBHOOK_SECRET")
+	if f.Forward && secret == "" {
+		return nil, errors.New("forward: RATCHET_WEBHOOK_SECRET unset or empty")
+	}
 
 	c := &Config{
 		Repo:          f.Repo,
@@ -71,7 +77,8 @@ func Load(path string) (*Config, error) {
 		Checkout:      f.Checkout,
 		Worker:        Worker{Command: f.Worker.Command, MaxParallel: f.Worker.MaxParallel},
 		Listen:        f.Listen,
-		WebhookSecret: os.Getenv("RATCHET_WEBHOOK_SECRET"),
+		Forward:       f.Forward,
+		WebhookSecret: secret,
 	}
 	if c.Listen == "" {
 		c.Listen = ":8080"

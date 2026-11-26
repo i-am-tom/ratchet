@@ -25,6 +25,7 @@ func TestLoad(t *testing.T) {
 			Checkout:      "/home/test/src/ratchet",
 			Worker:        Worker{Command: []string{"claude", "-p"}, MaxParallel: 4},
 			Listen:        "127.0.0.1:9000",
+			Forward:       true,
 			WebhookSecret: "hook",
 		}},
 		"defaults.yaml": {want: &Config{
@@ -77,6 +78,15 @@ func TestLoad(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLoadForwardSecret(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "secret")
+	t.Setenv("RATCHET_WEBHOOK_SECRET", "")
+	_, err := Load("testdata/full.yaml")
+	if err == nil || !strings.Contains(err.Error(), "RATCHET_WEBHOOK_SECRET") {
+		t.Fatalf("got error %v, want one naming RATCHET_WEBHOOK_SECRET", err)
 	}
 }
 

@@ -30,13 +30,13 @@ type Spawner struct {
 	command     []string
 	token       string
 	maxParallel int
-	prompt      func(decide.Decision) (string, error)
+	prompt      func(context.Context, decide.Decision) (string, error)
 	mu          sync.Mutex
 	running     map[string]decide.Decision
 	failed      map[string]decide.Failed
 }
 
-func New(w Worktrees, command []string, token string, maxParallel int, prompt func(decide.Decision) (string, error)) *Spawner {
+func New(w Worktrees, command []string, token string, maxParallel int, prompt func(context.Context, decide.Decision) (string, error)) *Spawner {
 	return &Spawner{
 		Exited:      make(chan struct{}, 1),
 		Now:         time.Now,
@@ -94,7 +94,7 @@ func (s *Spawner) Spawn(ctx context.Context, d decide.Decision) error {
 	if err != nil {
 		return err
 	}
-	prompt, err := s.prompt(d)
+	prompt, err := s.prompt(ctx, d)
 	if err != nil {
 		return err
 	}

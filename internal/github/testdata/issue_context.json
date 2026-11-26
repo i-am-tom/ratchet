@@ -1,0 +1,37 @@
+{
+  "data": {
+    "repository": {
+      "issue": {
+        "number": 50,
+        "title": "Parent issue",
+        "author": {"login": "owner"},
+        "body": "Top-level description",
+        "comments": {"nodes": [
+          {"fullDatabaseId": "1000", "author": {"login": "owner"}, "body": "First.", "createdAt": "2026-11-01T10:00:00Z"},
+          {"fullDatabaseId": "1005", "author": {"login": "rando"}, "body": "Drive-by.", "createdAt": "2026-11-02T10:00:00Z"},
+          {"fullDatabaseId": "1010", "author": {"login": "owner"}, "body": "Too new.", "createdAt": "2026-11-03T10:00:00Z"}
+        ]},
+        "subIssues": {"nodes": [
+          {
+            "number": 51,
+            "title": "Child",
+            "author": {"login": "intern-beef"},
+            "body": "Part of #50",
+            "state": "OPEN",
+            "comments": {"nodes": [
+              {"fullDatabaseId": "1003", "author": {"login": "friend"}, "body": "A note.", "createdAt": "2026-11-01T12:00:00Z"}
+            ]}
+          },
+          {
+            "number": 52,
+            "title": "Done already",
+            "author": {"login": "intern-beef"},
+            "body": "Part of #50",
+            "state": "CLOSED",
+            "comments": {"nodes": []}
+          }
+        ]}
+      }
+    }
+  }
+}

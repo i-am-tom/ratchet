@@ -6,7 +6,7 @@ Sub-issues to implement: {{.Detail}}
 
 Implement the sub-issues as one native GitHub stack (gh stack), so every layer is posted at once.
 
-1. Read the parent, its comments and every sub-issue listed above.
+1. The parent issue, its comments and every open sub-issue are included below.
 2. Update the local default branch to origin/<default>, since gh stack builds on it. Start the stack on the default branch: gh stack init, or gh stack init --adopt <branches> to take over sub-issues that already have PR branches, bottom first. Before adopting, remove any stale local worktree holding one of those branches (git worktree remove, then git worktree prune).
 3. For each remaining sub-issue, in dependency order: gh stack add claude/issue-<N>-<short-slug>, implement it with tests, commit and validate. Each layer is one sub-issue and must be reviewable on its own.
 4. gh stack submit --draft, then make sure each PR's body contains "Closes #<N>" for its sub-issue.
@@ -15,3 +15,5 @@ Implement the sub-issues as one native GitHub stack (gh stack), so every layer i
 {{template "common"}}
 
 {{template "agents"}}
+
+{{template "context" .}}

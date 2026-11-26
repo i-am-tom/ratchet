@@ -1,15 +1,49 @@
 package worker
 
 import (
+	"context"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 )
 
 var update = flag.Bool("update", false, "rewrite golden prompts")
+
+type fixture struct{}
+
+func (fixture) IssueContext(_ context.Context, n int, last int64) (IssueContext, error) {
+	ic := IssueContext{
+		Number: n,
+		Title:  fmt.Sprintf("Fixture issue %d", n),
+		Author: "owner",
+		Body:   "Do the thing.",
+	}
+	all := []Comment{
+		{ID: 1000, Author: "owner", Body: "Please.", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)},
+		{ID: 1001, Author: "rando", Body: "Me too!", At: time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC), Untrusted: true},
+		{ID: 1002, Author: "owner", Body: "Go ahead.", At: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)},
+	}
+	for _, c := range all {
+		if c.ID <= last {
+			ic.Comments = append(ic.Comments, c)
+		}
+	}
+	if n == 50 {
+		ic.SubIssues = []IssueContext{{
+			Number:   51,
+			Title:    "First step",
+			Author:   "intern-beef",
+			Body:     "Part of #50",
+			Comments: []Comment{{ID: 1003, Author: "friend", Body: "A note.", At: time.Date(2026, 11, 1, 13, 0, 0, 0, time.UTC)}},
+		}}
+	}
+	return ic, nil
+}
 
 func TestPromptGolden(t *testing.T) {
 	for name, d := range map[string]decide.Decision{
@@ -20,7 +54,7 @@ func TestPromptGolden(t *testing.T) {
 		"pr":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := Prompt("o/r")(d)
+			got, err := Prompt("o/r", fixture{})(context.Background(), d)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,7 +76,7 @@ func TestPromptGolden(t *testing.T) {
 }
 
 func TestPromptRejectsNonSpawn(t *testing.T) {
-	if _, err := Prompt("o/r")(decide.Decision{Action: "merge"}); err == nil {
+	if _, err := Prompt("o/r", fixture{})(context.Background(), decide.Decision{Action: "merge"}); err == nil {
 		t.Error("want error")
 	}
 }

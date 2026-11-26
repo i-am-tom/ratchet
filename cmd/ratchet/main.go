@@ -52,7 +52,7 @@ func once(ctx context.Context, args []string, api string, stdout, stderr io.Writ
 	if err == nil && *dry {
 		err = loop.DryRun(ctx, gh, decide.Running{}, stdout)
 	} else if err == nil {
-		s := spawner(cfg)
+		s := spawner(cfg, gh)
 		if err = s.GC(ctx); err == nil {
 			err = s.Check(ctx)
 		}
@@ -81,7 +81,7 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
 	}
-	s := spawner(cfg)
+	s := spawner(cfg, gh)
 	if err := errors.Join(s.GC(ctx), s.Check(ctx)); err != nil {
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
@@ -123,9 +123,9 @@ func setup(ctx context.Context, path, api string) (*config.Config, *github.Clien
 	return cfg, gh, err
 }
 
-func spawner(cfg *config.Config) *worker.Spawner {
+func spawner(cfg *config.Config, gh *github.Client) *worker.Spawner {
 	w := worker.Worktrees{Checkout: cfg.Checkout, Branch: "main"}
-	return worker.New(w, cfg.Worker.Command, cfg.Token, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo))
+	return worker.New(w, cfg.Worker.Command, cfg.Token, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh))
 }
 
 func busy(r decide.Running) bool {

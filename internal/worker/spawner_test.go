@@ -16,7 +16,9 @@ import (
 
 var _ loop.Spawner = (*Spawner)(nil)
 
-func prompt(d decide.Decision) (string, error) { return "work on " + d.String(), nil }
+func prompt(_ context.Context, d decide.Decision) (string, error) {
+	return "work on " + d.String(), nil
+}
 
 func wait(t *testing.T, s *Spawner) {
 	t.Helper()
@@ -103,7 +105,7 @@ func TestSpawnCapsParallelism(t *testing.T) {
 func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	w, _ := setup(t)
 	release := filepath.Join(t.TempDir(), "release")
-	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, Prompt("o/r"))
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, Prompt("o/r", fixture{}))
 	ctx := context.Background()
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn discussion worker"}); err != nil {
 		t.Fatal(err)

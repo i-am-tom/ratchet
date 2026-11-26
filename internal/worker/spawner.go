@@ -3,6 +3,7 @@ package worker
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -150,13 +151,13 @@ func (s *Spawner) Check(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, s.worktrees.Remove(context.Background(), k)) }()
-	head, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "HEAD").Output()
-	if err != nil {
+	nonce := rand.Text()
+	if err := os.WriteFile(filepath.Join(dir, k), []byte(nonce), 0o644); err != nil {
 		return err
 	}
-	out, err := s.cmd(ctx, dir, "Run `git status --porcelain=v2 --branch` and reply with its output verbatim.").CombinedOutput()
-	if err != nil || !bytes.Contains(out, bytes.TrimSpace(head)) {
-		return fmt.Errorf("worker.command %q could not run git status (exit: %v): %s", s.command, err, out)
+	out, err := s.cmd(ctx, dir, "Read the file `"+k+"` in the current directory and reply with its contents verbatim.").CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte(nonce)) {
+		return fmt.Errorf("worker.command %q could not read a file in its worktree (exit: %v): %s", s.command, err, out)
 	}
 	return nil
 }

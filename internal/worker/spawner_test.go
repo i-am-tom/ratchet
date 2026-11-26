@@ -118,7 +118,7 @@ func TestCheck(t *testing.T) {
 		command []string
 		ok      bool
 	}{
-		{[]string{"sh", "-c", "cat >/dev/null; git status --porcelain=v2 --branch"}, true},
+		{[]string{"sh", "-c", "cat >/dev/null; cat check"}, true},
 		{[]string{"sh", "-c", "echo permission denied"}, false},
 		{[]string{"false"}, false},
 	} {

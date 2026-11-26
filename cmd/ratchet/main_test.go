@@ -74,7 +74,7 @@ func writeConfig(t *testing.T, command string) string {
 	return path
 }
 
-const gitStatus = `[sh, -c, "cat >/dev/null; git status --porcelain=v2 --branch"]`
+const readCheck = `[sh, -c, "cat >/dev/null; cat check"]`
 
 func TestOnceDryRun(t *testing.T) {
 	var stdout, stderr bytes.Buffer
@@ -97,7 +97,7 @@ func TestOnceMissingConfig(t *testing.T) {
 
 func TestRunUntilIdleExits(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := []string{"run", "--config", writeConfig(t, gitStatus), "--until-idle"}
+	args := []string{"run", "--config", writeConfig(t, readCheck), "--until-idle"}
 	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
@@ -110,7 +110,7 @@ func TestStartupCheckFails(t *testing.T) {
 		if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 1 {
 			t.Errorf("%s: exit code = %d, want 1", cmd, code)
 		}
-		if !strings.Contains(stderr.String(), "could not run git status") {
+		if !strings.Contains(stderr.String(), "could not read a file in its worktree") {
 			t.Errorf("%s: stderr = %s", cmd, stderr.String())
 		}
 	}

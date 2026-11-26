@@ -5,16 +5,22 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/config"
 	"github.com/i-am-tom/ratchet/internal/decide"
 	"github.com/i-am-tom/ratchet/internal/github"
 	"github.com/i-am-tom/ratchet/internal/loop"
+	"github.com/i-am-tom/ratchet/internal/webhook"
 	"github.com/i-am-tom/ratchet/internal/worker"
 )
+
+const grace = 5 * time.Minute
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -26,7 +32,10 @@ func run(ctx context.Context, args []string, api string, stdout, stderr io.Write
 	if len(args) > 0 && args[0] == "once" {
 		return once(ctx, args[1:], api, stdout, stderr)
 	}
-	fmt.Fprintln(stderr, "usage: ratchet once [--config path] [--dry-run]")
+	if len(args) > 0 && args[0] == "run" {
+		return daemon(ctx, args[1:], api, stdout, stderr)
+	}
+	fmt.Fprintln(stderr, "usage: ratchet once [--config path] [--dry-run]\n       ratchet run [--config path] [--until-idle]")
 	return 2
 }
 
@@ -44,14 +53,60 @@ func once(ctx context.Context, args []string, api string, stdout, stderr io.Writ
 	} else if err == nil {
 		s := spawner(cfg)
 		if err = s.GC(ctx); err == nil {
-			err = loop.Iterate(ctx, gh, s, stdout)
-			wait(ctx, s)
+			_, err = loop.Iterate(ctx, gh, s, stdout)
+			wait(ctx, s, s.Exited)
 		}
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
 	}
+	return 0
+}
+
+func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	path := fs.String("config", "ratchet.yaml", "config file")
+	untilIdle := fs.Bool("until-idle", false, "exit once only a human can unblock the loop")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	cfg, gh, err := setup(ctx, *path, api)
+	if err != nil {
+		fmt.Fprintln(stderr, "ratchet:", err)
+		return 1
+	}
+	s := spawner(cfg)
+	if err := s.GC(ctx); err != nil {
+		fmt.Fprintln(stderr, "ratchet:", err)
+		return 1
+	}
+	events := make(chan struct{}, 1)
+	if cfg.WebhookSecret != "" {
+		ln, err := net.Listen("tcp", cfg.Listen)
+		if err != nil {
+			fmt.Fprintln(stderr, "ratchet:", err)
+			return 1
+		}
+		srv := &http.Server{Handler: webhook.Handler(cfg.WebhookSecret, events)}
+		go srv.Serve(ln)
+		defer srv.Close()
+	}
+	go func() {
+		for range s.Exited {
+			select {
+			case events <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	loop.Run(ctx, func(ctx context.Context) (bool, error) {
+		return loop.Iterate(ctx, gh, s, stdout)
+	}, events, *untilIdle, stderr)
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	wait(ctx, s, events)
 	return 0
 }
 
@@ -73,10 +128,10 @@ func busy(r decide.Running) bool {
 	return len(r.Issues)+len(r.PRs)+len(r.Stacks) > 0
 }
 
-func wait(ctx context.Context, s *worker.Spawner) {
+func wait(ctx context.Context, s *worker.Spawner, exited <-chan struct{}) {
 	for busy(s.Running()) {
 		select {
-		case <-s.Exited:
+		case <-exited:
 		case <-ctx.Done():
 			return
 		}

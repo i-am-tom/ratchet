@@ -55,6 +55,7 @@ func fakeGitHub(t *testing.T, issues string) string {
 
 func writeConfig(t *testing.T, command string) string {
 	t.Setenv("GITHUB_TOKEN", "secret")
+	t.Setenv("RATCHET_WEBHOOK_SECRET", "")
 	root := t.TempDir()
 	origin, dir := filepath.Join(root, "origin.git"), filepath.Join(root, "checkout")
 	for _, args := range [][]string{

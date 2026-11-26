@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -96,6 +97,9 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		srv := &http.Server{Handler: webhook.Handler(cfg.WebhookSecret, events)}
 		go srv.Serve(ln)
 		defer srv.Close()
+		if cfg.Forward {
+			go webhook.Forward(ctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
+		}
 	}
 	go func() {
 		for range s.Exited {
@@ -112,6 +116,15 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 	defer cancel()
 	wait(ctx, s, events)
 	return 0
+}
+
+func localURL(a net.Addr) string {
+	t := a.(*net.TCPAddr)
+	host := t.IP.String()
+	if t.IP.IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(t.Port))
 }
 
 func setup(ctx context.Context, path, api string) (*config.Config, *github.Client, error) {

@@ -50,7 +50,7 @@ func exists(path string) bool {
 func TestCreateFetchesAndReplacesLeftover(t *testing.T) {
 	w, head := setup(t)
 	ctx := context.Background()
-	path, err := w.Create(ctx, "issue-1")
+	path, _, err := w.Create(ctx, "issue-1", Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestCreateFetchesAndReplacesLeftover(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(path, "stale"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	path, err = w.Create(ctx, "issue-1")
+	path, _, err = w.Create(ctx, "issue-1", Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,11 +81,11 @@ func TestCreateFetchesAndReplacesLeftover(t *testing.T) {
 func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 	w, _ := setup(t)
 	ctx := context.Background()
-	orphan, err := w.Create(ctx, "issue-1")
+	orphan, _, err := w.Create(ctx, "issue-1", Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	live, err := w.Create(ctx, "pr-2")
+	live, _, err := w.Create(ctx, "pr-2", Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 
 func TestCreateExcludesRatchetDir(t *testing.T) {
 	w, _ := setup(t)
-	path, err := w.Create(context.Background(), "issue-1")
+	path, _, err := w.Create(context.Background(), "issue-1", Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,10 +131,90 @@ func TestCreateExcludesRatchetDir(t *testing.T) {
 func TestCreateFastForwardsDefaultBranch(t *testing.T) {
 	w, head := setup(t)
 	run(t, w.Checkout, "git", "checkout", "-q", "--detach")
-	if _, err := w.Create(context.Background(), "issue-1"); err != nil {
+	if _, _, err := w.Create(context.Background(), "issue-1", Spec{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := run(t, w.Checkout, "git", "rev-parse", "main"); got != head {
 		t.Errorf("main = %s, want %s", got, head)
+	}
+}
+
+func TestCreateNewBranch(t *testing.T) {
+	w, head := setup(t)
+	path, conflicts, err := w.Create(context.Background(), "issue-1", Spec{Branch: "claude/issue-1-thing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 0 {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+	if got := run(t, path, "git", "branch", "--show-current"); got != "claude/issue-1-thing" {
+		t.Errorf("branch = %s", got)
+	}
+	if got := run(t, path, "git", "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD = %s, want %s", got, head)
+	}
+}
+
+func upstreamOf(w Worktrees) string {
+	return filepath.Join(filepath.Dir(w.Checkout), "upstream")
+}
+
+func TestCreateRebasesPRBranch(t *testing.T) {
+	w, head := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	if err := os.WriteFile(filepath.Join(up, "feat.txt"), []byte("feature\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, up, "git", "add", ".")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	path, conflicts, err := w.Create(context.Background(), "pr-1", Spec{Head: "feat", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 0 {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+	if got := run(t, path, "git", "branch", "--show-current"); got != "feat" {
+		t.Errorf("branch = %s", got)
+	}
+	if got := run(t, path, "git", "rev-parse", "HEAD~1"); got != head {
+		t.Errorf("HEAD~1 = %s, want %s (not rebased onto main)", got, head)
+	}
+}
+
+func TestCreateLeavesRebaseConflict(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	write := func(content string) {
+		if err := os.WriteFile(filepath.Join(up, "file.txt"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(t, up, "git", "add", ".")
+	}
+	write("main version\n")
+	commit(t, up, "main change")
+	run(t, up, "git", "push", "-q", "origin", "main")
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	write("feat version\n")
+	commit(t, up, "feat change")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	path, conflicts, err := w.Create(context.Background(), "pr-1", Spec{Head: "feat", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 1 || conflicts[0] != "file.txt" {
+		t.Fatalf("conflicts = %v, want [file.txt]", conflicts)
+	}
+	data, err := os.ReadFile(filepath.Join(path, "file.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "<<<<<<<") {
+		t.Errorf("no conflict markers:\n%s", data)
 	}
 }

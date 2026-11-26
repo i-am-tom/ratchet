@@ -20,7 +20,10 @@ import (
 var _ loop.Spawner = (*Spawner)(nil)
 
 func prompt(_ context.Context, d decide.Decision) (Prompted, error) {
-	return Prompted{Text: "work on " + d.String(), Numbers: []int{d.Number}}, nil
+	return Prompted{
+		Numbers: []int{d.Number},
+		Render:  func([]string) (string, error) { return "work on " + d.String(), nil },
+	}, nil
 }
 
 type poster struct {

@@ -8,7 +8,9 @@
             "number": 4,
             "author": {"login": "friend"},
             "body": "Linked",
-            "comments": {"nodes": []},
+            "comments": {"nodes": [
+              {"fullDatabaseId": "3456789014", "author": {"login": "owner"}, "body": "Any update?", "createdAt": "2026-11-05T09:00:00Z"}
+            ]},
             "subIssues": {"nodes": []},
             "closedByPullRequestsReferences": {"nodes": [
               {"number": 10, "state": "OPEN"},

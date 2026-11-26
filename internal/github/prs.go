@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -156,17 +157,54 @@ func (c *Client) stale(ctx context.Context, p *decide.PR) error {
 		if r.Author != c.Owner || r.State != "APPROVED" || r.Commit == "" || r.Commit == p.SHA {
 			continue
 		}
-		old, err := c.diff(ctx, p.Base, r.Commit)
+		old, err := c.ownDiff(ctx, p.Number, r.Commit)
 		if err != nil {
 			return err
 		}
-		head, err := c.diff(ctx, p.Base, p.SHA)
+		head, err := c.ownDiff(ctx, p.Number, p.SHA)
 		if err != nil {
 			return err
 		}
 		p.Reviews[i].DiffChanged = old != head
 	}
 	return nil
+}
+
+func (c *Client) ownDiff(ctx context.Context, n int, oid string) (string, error) {
+	var q struct {
+		Repository struct {
+			Object struct {
+				Commit struct {
+					History struct {
+						Nodes []struct {
+							Oid                    string
+							AssociatedPullRequests struct {
+								Nodes []struct{ Number int }
+							} `graphql:"associatedPullRequests(first: 10)"`
+						}
+					} `graphql:"history(first: 100)"`
+				} `graphql:"... on Commit"`
+			} `graphql:"object(oid: $oid)"`
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	vars := map[string]any{
+		"owner": githubv4.String(c.owner),
+		"name":  githubv4.String(c.name),
+		"oid":   githubv4.GitObjectID(oid),
+	}
+	if err := c.gql.Query(ctx, &q, vars); err != nil {
+		return "", err
+	}
+	for _, node := range q.Repository.Object.Commit.History.Nodes {
+		own := false
+		for _, r := range node.AssociatedPullRequests.Nodes {
+			own = own || r.Number == n
+		}
+		if !own {
+			return c.diff(ctx, node.Oid, oid)
+		}
+	}
+	return "", fmt.Errorf("no base point for %s within 100 commits of PR #%d", oid, n)
 }
 
 func ci(state string) string {

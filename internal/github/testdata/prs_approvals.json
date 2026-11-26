@@ -8,7 +8,7 @@
             "number": 30,
             "author": {"login": "intern-beef"},
             "isDraft": false,
-            "baseRefName": "main",
+            "baseRefName": "claude/issue-29-lower",
             "headRefName": "claude/issue-30-rebased",
             "headRefOid": "3030303030303030303030303030303030303030",
             "mergeable": "MERGEABLE",

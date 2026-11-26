@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "object": {
+        "history": {
+          "nodes": [
+            {"oid": "3131313131313131313131313131313131313131", "associatedPullRequests": {"nodes": [{"number": 31}]}},
+            {"oid": "9999999999999999999999999999999999999999", "associatedPullRequests": {"nodes": []}}
+          ]
+        }
+      }
+    }
+  }
+}

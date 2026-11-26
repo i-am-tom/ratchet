@@ -42,7 +42,13 @@ flowchart TD
     issue19 -->|no| issue14
     issue20["p := s.parentOf(i.Number)"]
     issue20 --> issue19
-    issue_start --> issue20
+    issue21("skip(fmt.Sprintf(#quot;closed by #%d#quot;, p))")
+    issue22{"p != 0"}
+    issue22 -->|yes| issue21
+    issue22 -->|no| issue20
+    issue23["p := s.closedBy(i.Number)"]
+    issue23 --> issue22
+    issue_start --> issue23
   end
   subgraph discuss
     discuss_start([discuss])

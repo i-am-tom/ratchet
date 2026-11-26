@@ -29,12 +29,15 @@ func TestRetarget(t *testing.T) {
 
 func TestSnapshotMerged(t *testing.T) {
 	s, bodies := snapshot(t, "issues_none.json", "prs_none.json", "merged.json")
-	want := []decide.PR{{Number: 20, Author: "intern-beef", Base: "main", Head: "claude/issue-1-bottom"}}
+	want := []decide.PR{{Number: 20, Author: "intern-beef", Base: "main", Head: "claude/issue-1-bottom",
+		Closes: []decide.Issue{{Number: 4}, {Number: 5}}}}
 	if !reflect.DeepEqual(s.Merged, want) {
 		t.Errorf("got %+v, want %+v", s.Merged, want)
 	}
-	if !strings.Contains(bodies[2], "pullRequests(states: MERGED") {
-		t.Errorf("merged request: %s", bodies[2])
+	for _, part := range []string{"pullRequests(states: MERGED", "closingIssuesReferences"} {
+		if !strings.Contains(bodies[2], part) {
+			t.Errorf("merged request missing %q: %s", part, bodies[2])
+		}
 	}
 }
 

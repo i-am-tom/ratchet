@@ -184,6 +184,9 @@ func (s Snapshot) latest(cs []Comment, ignore int64) int64 {
 }
 
 func issue(s Snapshot, r Running, i Issue) Decision {
+	if p := s.closedBy(i.Number); p != 0 {
+		return skip(fmt.Sprintf("closed by #%d", p))
+	}
 	if p := s.parentOf(i.Number); p != 0 {
 		d := skip(fmt.Sprintf("part of #%d", p))
 		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == "spawn stack worker" && !s.awaitingSignOff(i) {
@@ -238,6 +241,7 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 		}
 		open = append(open, n)
 		switch si := s.find(sub.Number); {
+		case s.closedBy(si.Number) != 0:
 		case len(si.PRs) > 0:
 			for _, p := range si.PRs {
 				if slices.Contains(r.PRs, p) {
@@ -265,6 +269,17 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 		return s.discuss(r, i, skip("sub-issues awaiting sign-off"))
 	}
 	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", ")}
+}
+
+func (s Snapshot) closedBy(n int) int {
+	for _, p := range s.Merged {
+		for _, i := range p.Closes {
+			if i.Number == n {
+				return p.Number
+			}
+		}
+	}
+	return 0
 }
 
 func (s Snapshot) parentOf(n int) int {

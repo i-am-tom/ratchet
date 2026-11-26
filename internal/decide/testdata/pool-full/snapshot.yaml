@@ -1,0 +1,15 @@
+# Spawns beyond the free worker slots are skipped until a slot opens
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+  - number: 2
+    author: owner
+  - number: 3
+    author: owner
+  - number: 4
+    author: owner
+running:
+  limit: 2
+  issues: [1]

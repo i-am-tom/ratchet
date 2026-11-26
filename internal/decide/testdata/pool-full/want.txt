@@ -1,0 +1,4 @@
+issue #1: skip: worker running
+issue #2: spawn issue worker
+issue #3: skip: waiting for a worker slot
+issue #4: skip: waiting for a worker slot

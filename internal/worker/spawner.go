@@ -74,7 +74,7 @@ func key(d decide.Decision) (string, error) {
 func (s *Spawner) Running() decide.Running {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var r decide.Running
+	r := decide.Running{Limit: s.maxParallel}
 	for _, d := range s.running {
 		switch d.Action {
 		case "spawn issue worker", "spawn discussion worker":

@@ -30,10 +30,9 @@ comment, a review request or an issue. The coordinator's report to the caller
 is a record, never the place to ask. If the caller has to ask about something
 in the session, that is a gap in Ratchet or this file: open an issue.
 
-A 👍 from the owner on an agent comment answers it: its questions are answered
-yes and its proposed defaults are accepted. That comment then counts as the
-owner's reply, not ours, so whatever it accepts is acted on like any other
-owner comment.
+The owner signs off an agent-opened issue by adding the `ready` label; until
+then it awaits sign-off. Agents never add `ready` themselves. The owner answers
+agent questions with ordinary comments.
 
 ## On session start
 
@@ -55,7 +54,7 @@ repository:
 
 ```
 GITHUB_TOKEN=$(gh auth token --user intern-beef) go run ./cmd/ratchet run \
-  --config ratchet.example.yaml --until-idle
+  --config ratchet.example.yaml
 ```
 
 Ratchet decides what every open issue and PR needs, spawns the workers,
@@ -63,29 +62,13 @@ merges reviewed PRs and prints a table with one row per open issue and PR.
 The coordinator reports that table in full. Changes to the loop's rules are
 changes to Ratchet: open an issue for them.
 
-When Ratchet exits, the coordinator sleeps and runs it again. The interval
-backs off only when the run was **idle**, meaning there is nothing more it can
-do without a human:
-
-| Step | Interval |
-| ---- | -------- |
-| 0    | 5 minutes |
-| 1    | 10 minutes |
-| 2    | 20 minutes |
-| 3    | 30 minutes |
-| 4+   | 1 hour (cap) |
-
-- The step resets to 0 when the run did anything (spawned a worker, merged,
-  marked a PR ready), when CI is pending on an open PR, when a worker is
-  still running, or when the caller sent a message.
-- Otherwise the run is idle and the step goes up by one.
-
-The coordinator carries only the backoff step across sleeps. Its wake-up
-message (`send_later`, `ScheduleWakeup` or `/loop`, whichever the environment
-provides) says to run the next iteration of this loop and gives the step; it
-doesn't restate the procedure, which lives here. If the scheduling tool caps
-the delay below the desired interval, chain wake-ups that do nothing but
-re-schedule until the full interval has elapsed.
+The coordinator runs Ratchet once; it does not sleep or back off. Ratchet
+runs an iteration on startup, on each verified webhook delivery and when a
+worker exits, and makes no API calls while the repository is idle. The
+repository webhook subscribes to `issues`, `issue_comment`,
+`issue_dependencies`, `pull_request`, `pull_request_review`,
+`pull_request_review_comment`, `pull_request_review_thread`, `check_suite`,
+`push` and `sub_issues`.
 
 The loop stops when the caller tells it to stop.
 

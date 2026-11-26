@@ -1,4 +1,0 @@
-pr #1: spawn PR worker: new comment (seen 10)
-pr #2: spawn PR worker: new comment (seen 20)
-pr #3: spawn PR worker: new comment (seen 30)
-pr #4: skip: awaiting review (seen 40)

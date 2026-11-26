@@ -11,16 +11,11 @@ import (
 
 type actor struct{ Login string }
 
-type thumbsUp struct {
-	Nodes []struct{ User actor }
-}
-
 type comment struct {
 	FullDatabaseID string `graphql:"fullDatabaseId"`
 	Author         actor
 	Body           string
 	CreatedAt      githubv4.DateTime
-	Reactions      thumbsUp `graphql:"reactions(content: THUMBS_UP, first: 25)"`
 }
 
 type ref struct {
@@ -34,11 +29,11 @@ type issue struct {
 	Number                         int
 	Author                         actor
 	Body                           string
-	Reactions                      thumbsUp                  `graphql:"reactions(content: THUMBS_UP, first: 25)"`
-	Comments                       struct{ Nodes []comment } `graphql:"comments(last: 100)"`
-	SubIssues                      refs                      `graphql:"subIssues(first: 100)"`
-	ClosedByPullRequestsReferences refs                      `graphql:"closedByPullRequestsReferences(first: 25)"`
-	BlockedBy                      refs                      `graphql:"blockedBy(first: 25)"`
+	Labels                         struct{ Nodes []struct{ Name string } } `graphql:"labels(first: 25)"`
+	Comments                       struct{ Nodes []comment }               `graphql:"comments(last: 100)"`
+	SubIssues                      refs                                    `graphql:"subIssues(first: 100)"`
+	ClosedByPullRequestsReferences refs                                    `graphql:"closedByPullRequestsReferences(first: 25)"`
+	BlockedBy                      refs                                    `graphql:"blockedBy(first: 25)"`
 }
 
 type pageInfo struct {
@@ -66,7 +61,7 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 			return s, err
 		}
 		for _, i := range q.Repository.Issues.Nodes {
-			is, err := toIssue(i, c.Owner)
+			is, err := toIssue(i)
 			if err != nil {
 				return s, err
 			}
@@ -84,7 +79,7 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 	}
 }
 
-func toIssue(i issue, owner string) (decide.Issue, error) {
+func toIssue(i issue) (decide.Issue, error) {
 	cs, err := toComments(i.Comments.Nodes)
 	if err != nil {
 		return decide.Issue{}, err
@@ -93,8 +88,8 @@ func toIssue(i issue, owner string) (decide.Issue, error) {
 	for _, r := range i.SubIssues.Nodes {
 		is.SubIssues = append(is.SubIssues, decide.SubIssue{Number: r.Number, State: strings.ToLower(r.State)})
 	}
-	for _, r := range i.Reactions.Nodes {
-		is.OwnerThumbsUp = is.OwnerThumbsUp || r.User.Login == owner
+	for _, l := range i.Labels.Nodes {
+		is.Ready = is.Ready || l.Name == "ready"
 	}
 	is.PRs = open(i.ClosedByPullRequestsReferences)
 	is.BlockedBy = open(i.BlockedBy)
@@ -118,11 +113,7 @@ func toComments(ns []comment) ([]decide.Comment, error) {
 		if err != nil {
 			return nil, err
 		}
-		c := decide.Comment{ID: id, Author: n.Author.Login, Body: n.Body, At: n.CreatedAt.Time}
-		for _, r := range n.Reactions.Nodes {
-			c.ThumbsUp = append(c.ThumbsUp, r.User.Login)
-		}
-		cs = append(cs, c)
+		cs = append(cs, decide.Comment{ID: id, Author: n.Author.Login, Body: n.Body, At: n.CreatedAt.Time})
 	}
 	return cs, nil
 }

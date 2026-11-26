@@ -1,4 +1,4 @@
-# A parent whose open sub-issues without a PR all await the owner's thumbs-up spawns nothing
+# A parent whose open sub-issues without a PR all await the owner's ready label spawns nothing
 bot: ratchet-bot
 owner: owner
 issues:

@@ -1,4 +1,4 @@
-# A parent opened by the bot spawns a stack worker without its own thumbs-up; only its sub-issues need sign-off
+# A parent opened by the bot spawns a stack worker without its own ready label; only its sub-issues need sign-off
 bot: ratchet-bot
 owner: owner
 issues:
@@ -11,7 +11,7 @@ issues:
     author: owner
   - number: 3
     author: ratchet-bot
-    owner_thumbs_up: true
+    ready: true
     sub_issues:
       - number: 4
         state: open

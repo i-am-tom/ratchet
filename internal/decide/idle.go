@@ -11,6 +11,7 @@ var reasons = map[string]bool{
 	"sub-issues in review":                 true,
 	"untrusted author":                     true,
 	"has PR #N":                            true,
+	"closed by #N":                         true,
 	"part of #N":                           true,
 	"waiting for #N to merge":              true,
 	"worker failed":                        true,

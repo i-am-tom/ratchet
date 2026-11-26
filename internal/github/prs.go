@@ -21,13 +21,8 @@ type pr struct {
 	HeadRefOid  string
 	Mergeable   string
 	Body        string
-	Closing     struct {
-		Nodes []struct {
-			Number     int
-			Repository struct{ NameWithOwner string }
-		}
-	} `graphql:"closingIssuesReferences(first: 25)"`
-	Commits struct {
+	Closing     struct{ Nodes []closer } `graphql:"closingIssuesReferences(first: 25)"`
+	Commits     struct {
 		Nodes []struct {
 			Commit struct {
 				StatusCheckRollup *struct{ State string }
@@ -54,14 +49,19 @@ type pr struct {
 
 var closing = regexp.MustCompile(`(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #(\d+)\b`)
 
-func closes(p pr, repo string) []int {
+type closer struct {
+	Number     int
+	Repository struct{ NameWithOwner string }
+}
+
+func closes(body string, nodes []closer, repo string) []int {
 	var ns []int
-	for _, n := range p.Closing.Nodes {
+	for _, n := range nodes {
 		if strings.EqualFold(n.Repository.NameWithOwner, repo) {
 			ns = append(ns, n.Number)
 		}
 	}
-	for _, m := range closing.FindAllStringSubmatch(p.Body, -1) {
+	for _, m := range closing.FindAllStringSubmatch(body, -1) {
 		if n, err := strconv.Atoi(m[1]); err == nil && !slices.Contains(ns, n) {
 			ns = append(ns, n)
 		}
@@ -98,7 +98,7 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, map[int][]int, error) {
 				return ps, links, err
 			}
 			ps = append(ps, d)
-			for _, n := range closes(p, c.owner+"/"+c.name) {
+			for _, n := range closes(p.Body, p.Closing.Nodes, c.owner+"/"+c.name) {
 				links[n] = append(links[n], p.Number)
 			}
 		}
@@ -234,9 +234,11 @@ func (c *Client) merged(ctx context.Context) ([]decide.PR, error) {
 				Nodes []struct {
 					Number      int
 					Author      actor
+					Body        string
 					BaseRefName string
 					HeadRefName string
 					HeadRef     *struct{ Name string }
+					Closing     struct{ Nodes []closer } `graphql:"closingIssuesReferences(first: 25)"`
 				}
 			} `graphql:"pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC})"`
 		} `graphql:"repository(owner: $owner, name: $name)"`
@@ -247,9 +249,14 @@ func (c *Client) merged(ctx context.Context) ([]decide.PR, error) {
 	}
 	var ps []decide.PR
 	for _, p := range q.Repository.PullRequests.Nodes {
-		if p.HeadRef != nil {
-			ps = append(ps, decide.PR{Number: p.Number, Author: p.Author.Login, Base: p.BaseRefName, Head: p.HeadRefName})
+		if p.HeadRef == nil {
+			continue
 		}
+		d := decide.PR{Number: p.Number, Author: p.Author.Login, Base: p.BaseRefName, Head: p.HeadRefName}
+		for _, n := range closes(p.Body, p.Closing.Nodes, c.owner+"/"+c.name) {
+			d.Closes = append(d.Closes, decide.Issue{Number: n})
+		}
+		ps = append(ps, d)
 	}
 	return ps, nil
 }

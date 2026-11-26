@@ -104,7 +104,7 @@ func TestClosesBody(t *testing.T) {
 		"closes #12a":                         nil,
 		"encloses #6, prefixes #7, fixing #8": nil,
 	} {
-		if got := closes(pr{Body: body}, "acme/widgets"); !reflect.DeepEqual(got, want) {
+		if got := closes(body, nil, "acme/widgets"); !reflect.DeepEqual(got, want) {
 			t.Errorf("closes(%q) = %v, want %v", body, got, want)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -32,6 +33,7 @@ type poster struct {
 	replies  []string
 	edits    []string
 	subs     []string
+	prs      []string
 }
 
 func (p *poster) Comment(_ context.Context, n int, body string) (int64, error) {
@@ -60,6 +62,19 @@ func (p *poster) CreateSubIssue(_ context.Context, parent int, title, body strin
 	defer p.mu.Unlock()
 	p.subs = append(p.subs, fmt.Sprintf("#%d: %s: %s", parent, title, body))
 	return 51 + len(p.subs), nil
+}
+
+func (p *poster) CreatePR(_ context.Context, head, base, title, body string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.prs = append(p.prs, fmt.Sprintf("%s -> %s: %s: %s", head, base, title, body))
+	return nil
+}
+
+func (p *poster) opened() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.prs
 }
 
 func (p *poster) posted() ([]string, []string) {
@@ -244,6 +259,111 @@ func TestSpawnPostsNothing(t *testing.T) {
 				t.Errorf("comments = %v, replies = %v, want none", cs, rs)
 			}
 		})
+	}
+}
+
+func issuePrompt(_ context.Context, d decide.Decision) (Prompted, error) {
+	return Prompted{
+		Numbers: []int{d.Number},
+		Spec:    Spec{Branch: fmt.Sprintf("claude/issue-%d-thing", d.Number)},
+		Title:   "Do the thing",
+		Render:  func([]string) (string, error) { return "work", nil },
+	}, nil
+}
+
+func originOf(w Worktrees) string {
+	return filepath.Join(filepath.Dir(w.Checkout), "origin.git")
+}
+
+func TestShipCommitsPushesAndOpensPR(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo noise; echo 'Add the thing'"}, "", 2, issuePrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	origin := originOf(w)
+	if got := run(t, origin, "git", "log", "-1", "--format=%s", "claude/issue-7-thing"); got != "Add the thing" {
+		t.Errorf("subject = %q", got)
+	}
+	if got := run(t, origin, "git", "log", "-1", "--format=%(trailers:key=Co-Authored-By,valueonly)", "claude/issue-7-thing"); got != "sh <noreply@anthropic.com>" {
+		t.Errorf("trailer = %q", got)
+	}
+	if want := []string{"claude/issue-7-thing -> main: Add the thing: Closes #7"}; !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
+func TestShipPushesNothing(t *testing.T) {
+	for name, script := range map[string]string{
+		"no changes": "cat > /dev/null; echo 'Looked around'",
+		"exit 1":     "cat > /dev/null; touch new.go; exit 1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			p := &poster{}
+			s := New(w, []string{"sh", "-c", script}, "", 2, issuePrompt, p)
+			if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+				t.Fatal(err)
+			}
+			wait(t, s)
+			cmd := exec.Command("git", "rev-parse", "--verify", "refs/heads/claude/issue-7-thing")
+			cmd.Dir = originOf(w)
+			if cmd.Run() == nil {
+				t.Error("branch pushed")
+			}
+			if len(p.opened()) != 0 {
+				t.Errorf("prs = %v", p.opened())
+			}
+		})
+	}
+}
+
+func TestShipPushesRebasedPRBranch(t *testing.T) {
+	w, head := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	if err := os.WriteFile(filepath.Join(up, "feat.txt"), []byte("feature\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, up, "git", "add", ".")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number},
+			Spec:    Spec{Head: "feat", Base: "main"},
+			Title:   "Fix the thing",
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null"}, "", 2, prPrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	origin := originOf(w)
+	if got := run(t, origin, "git", "rev-parse", "feat~1"); got != head {
+		t.Errorf("feat~1 = %s, want %s (rebase not pushed)", got, head)
+	}
+	if len(p.opened()) != 0 {
+		t.Errorf("prs = %v", p.opened())
+	}
+}
+
+func TestShipCommitFallsBackToTitle(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go"}, "", 2, issuePrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if got := run(t, originOf(w), "git", "log", "-1", "--format=%s", "claude/issue-7-thing"); got != "Do the thing" {
+		t.Errorf("subject = %q", got)
 	}
 }
 

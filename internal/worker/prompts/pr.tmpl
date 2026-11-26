@@ -5,11 +5,10 @@ Outstanding: {{.Detail}}
 {{template "last" .}}
 
 1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
-2. The PR's head branch is checked out in your worktree, rebased onto {{.PR.Base}}.{{if .Conflicts}} The rebase stopped on conflicts in {{join .Conflicts ", "}}: resolve the markers, git add the files and run git rebase --continue before anything else.{{end}} Push with --force-with-lease when done. Only rewrite claude/ branches, never anyone else's.
-3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green, and never push an empty commit to re-trigger CI.
-4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads the push addresses.
-5. Push once, after local validation.
-6. Exit.
+2. The PR's head branch is checked out in your worktree, rebased onto {{.PR.Base}}.{{if .Conflicts}} The rebase stopped on conflicts in {{join .Conflicts ", "}}: resolve the markers, git add the files and run git rebase --continue before anything else.{{end}} Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch.
+3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green.
+4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads your changes address.
+5. Exit.
 
 {{template "common"}}
 

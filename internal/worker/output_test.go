@@ -22,6 +22,23 @@ func TestParseOutput(t *testing.T) {
 	}
 }
 
+func TestParseOutputIssueEdits(t *testing.T) {
+	got, err := ParseOutput([]byte(`{
+		"issue_body": "Updated.",
+		"sub_issues": [{"title": "One", "body": "A"}]
+	}`), []int{7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Output{
+		IssueBody: "Updated.",
+		SubIssues: []OutputSubIssue{{Title: "One", Body: "A"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
 func TestParseOutputRejects(t *testing.T) {
 	for name, data := range map[string]string{
 		"unknown field":    `{"commits": []}`,
@@ -31,6 +48,7 @@ func TestParseOutputRejects(t *testing.T) {
 		"empty reply body": `{"replies": [{"thread": "RT_1", "body": ""}]}`,
 		"trailing data":    `{} {}`,
 		"not json":         `hello`,
+		"untitled sub":     `{"sub_issues": [{"title": "", "body": "A"}]}`,
 	} {
 		if _, err := ParseOutput([]byte(data), []int{7, 8}); err == nil {
 			t.Errorf("%s: want error", name)

@@ -25,6 +25,8 @@ var ErrFull = errors.New("max_parallel workers running")
 type Poster interface {
 	Comment(ctx context.Context, n int, body string) (int64, error)
 	Reply(ctx context.Context, thread, body string, resolve bool) error
+	EditIssueBody(ctx context.Context, n int, body string) error
+	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
 }
 
 type Spawner struct {
@@ -155,7 +157,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
 		} else {
-			s.post(dir, prompt.Numbers, log)
+			s.post(dir, d.Number, prompt.Numbers, log)
 		}
 		if cmd.ProcessState != nil {
 			f.Status = cmd.ProcessState.String()
@@ -176,7 +178,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	return nil
 }
 
-func (s *Spawner) post(dir string, given []int, log io.Writer) {
+func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return
@@ -191,9 +193,33 @@ func (s *Spawner) post(dir string, given []int, log io.Writer) {
 		return
 	}
 	ctx := context.Background()
+	if o.IssueBody != "" {
+		if err := s.poster.EditIssueBody(ctx, n, o.IssueBody); err != nil {
+			fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
+		}
+	}
+	var created []string
+	for _, sub := range o.SubIssues {
+		num, err := s.poster.CreateSubIssue(ctx, n, sub.Title, sub.Body)
+		if err != nil {
+			fmt.Fprintf(log, "ratchet: sub-issue %q: %v\n", sub.Title, err)
+			continue
+		}
+		created = append(created, fmt.Sprintf("#%d", num))
+	}
 	for _, c := range o.Comments {
-		if _, err := s.poster.Comment(ctx, c.Number, c.Body); err != nil {
+		body := c.Body
+		if len(created) > 0 && c.Number == n {
+			body += "\n\nCreated sub-issues: " + strings.Join(created, ", ")
+			created = nil
+		}
+		if _, err := s.poster.Comment(ctx, c.Number, body); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
+		}
+	}
+	if len(created) > 0 {
+		if _, err := s.poster.Comment(ctx, n, "Created sub-issues: "+strings.Join(created, ", ")); err != nil {
+			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
 		}
 	}
 	for _, r := range o.Replies {

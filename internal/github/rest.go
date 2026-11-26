@@ -84,6 +84,26 @@ func (c *Client) Retarget(ctx context.Context, n int, base string) error {
 	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"base": base})
 }
 
+func (c *Client) EditIssueBody(ctx context.Context, n int, body string) error {
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/issues/%d", n), map[string]string{"body": body})
+}
+
+func (c *Client) CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error) {
+	full := fmt.Sprintf("Part of #%d\n\n%s%s", parent, body, c.footer)
+	b, err := c.send(ctx, http.MethodPost, "/issues", "application/vnd.github+json", map[string]string{"title": title, "body": full})
+	if err != nil {
+		return 0, err
+	}
+	var r struct {
+		ID     int64
+		Number int
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return 0, err
+	}
+	return r.Number, c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/sub_issues", parent), map[string]int64{"sub_issue_id": r.ID})
+}
+
 func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {
 	b, err := c.send(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), "application/vnd.github+json", map[string]string{"body": body + c.footer})
 	if err != nil {

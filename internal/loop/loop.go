@@ -71,9 +71,11 @@ func perform(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, ds
 		err := act(ctx, a, s, snap, d)
 		switch {
 		case d.Action == "skip":
+		case errors.Is(err, decide.ErrNativeStack):
+			results[i] = "waiting for GitHub to retarget"
 		case err != nil:
 			results[i] = "error: " + err.Error()
-			errs = append(errs, fmt.Errorf("%s #%d: %w", d.Kind, d.Number, err))
+			errs = append(errs, fmt.Errorf("%s %s: %w", d.Kind, d.Name(), err))
 		default:
 			results[i] = "done"
 		}
@@ -107,8 +109,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.RequestReReview(ctx, d.Number, v.ID, v.Commit, p.SHA)
 	case d.Action == "close parent":
 		return a.CloseParent(ctx, d.Number, d.Detail)
-	case d.Action == "delete branch":
-		return a.DeleteBranch(ctx, d.Detail)
+	case d.Action == "delete":
+		return a.DeleteBranch(ctx, d.Ref)
 	case d.Action == "report failed worker":
 		id, err := a.Comment(ctx, d.Number, "The last worker here exited without changing anything ("+d.Detail+"), so I won't respawn it until something here changes.")
 		if err == nil {
@@ -146,7 +148,7 @@ func report(w io.Writer, ds []decide.Decision, results []string) {
 		if i < len(results) && results[i] != "" {
 			result = results[i]
 		}
-		fmt.Fprintf(tw, "%s\t#%d\t%s\t%s\t%s\n", d.Kind, d.Number, seen, decision, result)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", d.Kind, d.Name(), seen, decision, result)
 	}
 	tw.Flush()
 }

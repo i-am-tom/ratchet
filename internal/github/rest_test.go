@@ -2,6 +2,11 @@ package github
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -25,6 +30,28 @@ func TestDeleteBranch(t *testing.T) {
 func TestRetarget(t *testing.T) {
 	bodies := act(t, func(c *Client) error { return c.Retarget(context.Background(), 8, "main") }, "mutation.json")
 	expect(t, bodies, []string{`PATCH /repos/acme/widgets/pulls/8 `, `{"base":"main"}`})
+}
+
+func TestRetargetNativeStack(t *testing.T) {
+	first := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if first {
+			first = false
+			data, _ := os.ReadFile(filepath.Join("testdata", "viewer.json"))
+			w.Write(data)
+			return
+		}
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		w.Write([]byte(`{"message":"Cannot change the base branch because the pull request is part of a stack."}`))
+	}))
+	defer srv.Close()
+	c, err := New(context.Background(), srv.URL, cfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Retarget(context.Background(), 8, "main"); !errors.Is(err, decide.ErrNativeStack) {
+		t.Errorf("err = %v, want ErrNativeStack", err)
+	}
 }
 
 func TestSnapshotMerged(t *testing.T) {

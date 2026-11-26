@@ -6,7 +6,7 @@ prs:
     author: ratchet-bot
     base: main
     head: a
-    ci: success
+    ci: pending
     mergeable: yes
     reviews:
       - author: owner

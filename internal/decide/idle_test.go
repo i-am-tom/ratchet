@@ -19,6 +19,7 @@ func TestIdleReasons(t *testing.T) {
 		"waiting for #2 to merge":              true,
 		"worker failed":                        true,
 		"worker running":                       false,
+		"waiting for a worker slot":            false,
 		"worker running on #4, #10":            false,
 		"stack worker running":                 false,
 		"stack worker running on #1":           false,

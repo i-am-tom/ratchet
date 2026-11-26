@@ -1,0 +1,20 @@
+# Spawns beyond the free worker slots are skipped, and PR workers claim slots first
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+  - number: 2
+    author: owner
+  - number: 3
+    author: owner
+prs:
+  - number: 4
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: no
+running:
+  limit: 2
+  issues: [1]

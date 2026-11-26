@@ -69,6 +69,7 @@ type Thread struct {
 }
 
 type Running struct {
+	Limit  int      `yaml:"limit"`
 	Issues []int    `yaml:"issues"`
 	PRs    []int    `yaml:"prs"`
 	Stacks []int    `yaml:"stacks"`
@@ -132,7 +133,37 @@ func Decide(s Snapshot, r Running) []Decision {
 		d.Kind, d.Number = "pr", p.Number
 		ds = append(ds, d)
 	}
+	r.throttle(ds)
 	return ds
+}
+
+func (r Running) throttle(ds []Decision) {
+	if r.Limit == 0 {
+		return
+	}
+	free := r.Limit - len(r.Issues) - len(r.PRs) - len(r.Stacks)
+	for rank := 0; rank <= 2; rank++ {
+		for k, d := range ds {
+			if !strings.HasPrefix(d.Action, "spawn ") || spawnRank(d.Action) != rank {
+				continue
+			}
+			if free > 0 {
+				free--
+				continue
+			}
+			ds[k].Action, ds[k].Detail = "skip", "waiting for a worker slot"
+		}
+	}
+}
+
+func spawnRank(action string) int {
+	switch action {
+	case "spawn PR worker":
+		return 0
+	case "spawn stack worker":
+		return 1
+	}
+	return 2
 }
 
 func (s Snapshot) failed(r Running, kind string, n int, d Decision) Decision {

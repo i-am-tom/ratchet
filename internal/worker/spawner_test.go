@@ -66,18 +66,18 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	if err := s.Spawn(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{7}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Issues: []int{7}}) {
 		t.Errorf("running = %+v", got)
 	}
 	wait(t, s)
 	log := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7-20260102T030405Z.log")
 	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 1", Log: log}
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Failed: []decide.Failed{failed}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after exit = %+v", got)
 	}
 	s.Reported("issue", 7, 99)
 	failed.Report = 99
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Failed: []decide.Failed{failed}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after report = %+v", got)
 	}
 	out, err := os.ReadFile(log)
@@ -109,7 +109,7 @@ func TestSpawnCapsParallelism(t *testing.T) {
 	if err := s.Spawn(ctx, decide.Decision{Number: 3, Action: "spawn PR worker"}); !errors.Is(err, ErrFull) {
 		t.Errorf("third spawn: %v, want ErrFull", err)
 	}
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{1}, Stacks: []int{2}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Issues: []int{1}, Stacks: []int{2}}) {
 		t.Errorf("running = %+v", got)
 	}
 	if err := s.GC(ctx); err != nil {
@@ -140,7 +140,7 @@ func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn discussion worker"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{9}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Issues: []int{9}}) {
 		t.Errorf("running = %+v", got)
 	}
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn issue worker"}); err == nil {
@@ -156,7 +156,7 @@ func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{9}}) {
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Issues: []int{9}}) {
 		t.Errorf("running after respawn = %+v", got)
 	}
 	wait(t, s)

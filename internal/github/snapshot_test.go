@@ -42,11 +42,12 @@ func TestSnapshotIssues(t *testing.T) {
 				},
 			},
 			{
-				Number:    2,
-				Author:    "intern-beef",
-				Body:      "Parent",
-				SubIssues: []decide.SubIssue{{Number: 3, State: "closed"}, {Number: 4, State: "open"}},
-				BlockedBy: []int{5},
+				Number:        2,
+				Author:        "intern-beef",
+				Body:          "Parent",
+				SubIssues:     []decide.SubIssue{{Number: 3, State: "closed"}, {Number: 4, State: "open"}},
+				BlockedBy:     []int{5},
+				OwnerThumbsUp: true,
 			},
 			{
 				Number: 4,

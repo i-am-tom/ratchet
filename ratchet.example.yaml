@@ -3,5 +3,5 @@ owner: i-am-tom
 trusted: [i-am-tom]
 checkout: .
 worker:
-  command: [claude, -p]
+  command: [claude, -p, --allowedTools, "Bash(git:*) Bash(gh:*) Bash(go:*) Edit Write Read"]
   max_parallel: 4

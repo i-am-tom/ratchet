@@ -29,7 +29,7 @@ func wait(t *testing.T, s *Spawner) {
 
 func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	w, head := setup(t)
-	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd"}, 2, prompt)
+	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo $GH_TOKEN"}, "tok", 2, prompt)
 	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}
 	if err := s.Spawn(context.Background(), d); err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) != 3 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" {
+	if len(lines) != 4 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "tok" {
 		t.Fatalf("log:\n%s", out)
 	}
 	if exists(lines[2]) {
@@ -57,7 +57,7 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 func TestSpawnCapsParallelism(t *testing.T) {
 	w, _ := setup(t)
 	release := filepath.Join(t.TempDir(), "release")
-	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, 2, prompt)
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, prompt)
 	ctx := context.Background()
 	for _, d := range []decide.Decision{
 		{Number: 1, Action: "spawn issue worker"},
@@ -96,7 +96,7 @@ func TestSpawnCapsParallelism(t *testing.T) {
 func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	w, _ := setup(t)
 	release := filepath.Join(t.TempDir(), "release")
-	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, 2, Prompt("o/r"))
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, "", 2, Prompt("o/r"))
 	ctx := context.Background()
 	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn discussion worker"}); err != nil {
 		t.Fatal(err)
@@ -111,4 +111,24 @@ func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, s)
+}
+
+func TestCheck(t *testing.T) {
+	for _, tc := range []struct {
+		command []string
+		ok      bool
+	}{
+		{[]string{"sh", "-c", "cat >/dev/null; cat check"}, true},
+		{[]string{"sh", "-c", "echo permission denied"}, false},
+		{[]string{"false"}, false},
+	} {
+		w, _ := setup(t)
+		err := New(w, tc.command, "", 1, prompt).Check(context.Background())
+		if (err == nil) != tc.ok {
+			t.Errorf("%q: err = %v", tc.command, err)
+		}
+		if exists(filepath.Join(w.dir(), "check")) {
+			t.Errorf("%q: check worktree not removed", tc.command)
+		}
+	}
 }

@@ -53,22 +53,32 @@ func fakeGitHub(t *testing.T, issues string) string {
 	return srv.URL + "/graphql"
 }
 
-func writeConfig(t *testing.T) string {
+func writeConfig(t *testing.T, command string) string {
 	t.Setenv("GITHUB_TOKEN", "secret")
-	dir := t.TempDir()
-	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v: %s", err, out)
+	root := t.TempDir()
+	origin, dir := filepath.Join(root, "origin.git"), filepath.Join(root, "checkout")
+	for _, args := range [][]string{
+		{"git", "init", "-q", "--bare", "-b", "main", origin},
+		{"git", "clone", "-q", origin, dir},
+		{"git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"},
+		{"git", "-C", dir, "push", "-q", "origin", "HEAD:main"},
+	} {
+		if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %v: %s", args, err, out)
+		}
 	}
 	path := filepath.Join(dir, "ratchet.yaml")
-	if err := os.WriteFile(path, []byte("repo: acme/widgets\nowner: owner\ncheckout: "+dir+"\nworker:\n  command: [false]\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("repo: acme/widgets\nowner: owner\ncheckout: "+dir+"\nworker:\n  command: "+command+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path
 }
 
+const readCheck = `[sh, -c, "cat >/dev/null; cat check"]`
+
 func TestOnceDryRun(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := []string{"once", "--config", writeConfig(t), "--dry-run"}
+	args := []string{"once", "--config", writeConfig(t, "[false]"), "--dry-run"}
 	if code := run(context.Background(), args, fakeGitHub(t, spawnable), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
@@ -87,8 +97,21 @@ func TestOnceMissingConfig(t *testing.T) {
 
 func TestRunUntilIdleExits(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := []string{"run", "--config", writeConfig(t), "--until-idle"}
+	args := []string{"run", "--config", writeConfig(t, readCheck), "--until-idle"}
 	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+}
+
+func TestStartupCheckFails(t *testing.T) {
+	for _, cmd := range []string{"once", "run"} {
+		var stdout, stderr bytes.Buffer
+		args := []string{cmd, "--config", writeConfig(t, "[false]")}
+		if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 1 {
+			t.Errorf("%s: exit code = %d, want 1", cmd, code)
+		}
+		if !strings.Contains(stderr.String(), "could not read a file in its worktree") {
+			t.Errorf("%s: stderr = %s", cmd, stderr.String())
+		}
 	}
 }

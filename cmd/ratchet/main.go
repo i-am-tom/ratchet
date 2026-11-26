@@ -125,7 +125,7 @@ func setup(ctx context.Context, path, api string) (*config.Config, *github.Clien
 
 func spawner(cfg *config.Config, gh *github.Client) *worker.Spawner {
 	w := worker.Worktrees{Checkout: cfg.Checkout, Branch: "main", Token: cfg.Token}
-	return worker.New(w, cfg.Worker.Command, cfg.Token, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh), gh)
+	return worker.New(w, cfg.Worker.Command, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh), gh)
 }
 
 func busy(r decide.Running) bool {

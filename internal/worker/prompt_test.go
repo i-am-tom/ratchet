@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,11 @@ func TestPromptGolden(t *testing.T) {
 			got, err := render(conflicts)
 			if err != nil {
 				t.Fatal(err)
+			}
+			for _, cmd := range []string{"git add", "git commit", "git push", "git rebase", "git checkout", "git fetch", "git worktree", "gh stack", "gh pr", "gh issue"} {
+				if strings.Contains(got, cmd) {
+					t.Errorf("prompt tells the worker to run %q", cmd)
+				}
 			}
 			path := filepath.Join("testdata", "prompt-"+name+".txt")
 			if *update {

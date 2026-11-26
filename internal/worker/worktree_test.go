@@ -111,6 +111,23 @@ func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 	}
 }
 
+func TestCreateExcludesRatchetDir(t *testing.T) {
+	w, _ := setup(t)
+	path, err := w.Create(context.Background(), "issue-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, ".ratchet"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, ".ratchet", "out.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, path, "git", "status", "--porcelain"); got != "" {
+		t.Errorf("status:\n%s", got)
+	}
+}
+
 func TestCreateFastForwardsDefaultBranch(t *testing.T) {
 	w, head := setup(t)
 	run(t, w.Checkout, "git", "checkout", "-q", "--detach")

@@ -58,6 +58,26 @@ func (c *Client) Merge(ctx context.Context, n int, sha string) error {
 	return c.gql.Mutate(ctx, &d, githubv4.DeleteRefInput{RefID: p.HeadRef.ID}, nil)
 }
 
+func (c *Client) Reply(ctx context.Context, thread, body string, resolve bool) error {
+	var m struct {
+		AddPullRequestReviewThreadReply struct{ ClientMutationID string } `graphql:"addPullRequestReviewThreadReply(input: $input)"`
+	}
+	in := githubv4.AddPullRequestReviewThreadReplyInput{
+		PullRequestReviewThreadID: githubv4.ID(thread),
+		Body:                      githubv4.String(body + c.footer),
+	}
+	if err := c.gql.Mutate(ctx, &m, in, nil); err != nil {
+		return err
+	}
+	if !resolve {
+		return nil
+	}
+	var r struct {
+		ResolveReviewThread struct{ ClientMutationID string } `graphql:"resolveReviewThread(input: $input)"`
+	}
+	return c.gql.Mutate(ctx, &r, githubv4.ResolveReviewThreadInput{ThreadID: githubv4.ID(thread)}, nil)
+}
+
 func (c *Client) CloseParent(ctx context.Context, n int, summary string) error {
 	var q struct {
 		Repository struct {

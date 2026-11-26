@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,11 @@ import (
 
 var ErrFull = errors.New("max_parallel workers running")
 
+type Poster interface {
+	Comment(ctx context.Context, n int, body string) (int64, error)
+	Reply(ctx context.Context, thread, body string, resolve bool) error
+}
+
 type Spawner struct {
 	Exited chan struct{}
 	Now    func() time.Time
@@ -30,13 +36,14 @@ type Spawner struct {
 	command     []string
 	token       string
 	maxParallel int
-	prompt      func(context.Context, decide.Decision) (string, error)
+	prompt      func(context.Context, decide.Decision) (Prompted, error)
+	poster      Poster
 	mu          sync.Mutex
 	running     map[string]decide.Decision
 	failed      map[string]decide.Failed
 }
 
-func New(w Worktrees, command []string, token string, maxParallel int, prompt func(context.Context, decide.Decision) (string, error)) *Spawner {
+func New(w Worktrees, command []string, token string, maxParallel int, prompt func(context.Context, decide.Decision) (Prompted, error), poster Poster) *Spawner {
 	return &Spawner{
 		Exited:      make(chan struct{}, 1),
 		Now:         time.Now,
@@ -46,6 +53,7 @@ func New(w Worktrees, command []string, token string, maxParallel int, prompt fu
 		token:       token,
 		maxParallel: maxParallel,
 		prompt:      prompt,
+		poster:      poster,
 		running:     map[string]decide.Decision{},
 		failed:      map[string]decide.Failed{},
 	}
@@ -119,7 +127,7 @@ func (s *Spawner) Spawn(ctx context.Context, d decide.Decision) error {
 	return nil
 }
 
-func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt string) error {
+func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt Prompted) error {
 	dir, err := s.worktrees.Create(ctx, k)
 	if err != nil {
 		return err
@@ -133,7 +141,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	if err != nil {
 		return err
 	}
-	cmd := s.cmd(context.Background(), dir, prompt)
+	cmd := s.cmd(context.Background(), dir, prompt.Text)
 	cmd.Stdout = log
 	cmd.Stderr = log
 	if err := cmd.Start(); err != nil {
@@ -146,6 +154,8 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 		if werr != nil {
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
+		} else {
+			s.post(dir, prompt.Numbers, log)
 		}
 		if cmd.ProcessState != nil {
 			f.Status = cmd.ProcessState.String()
@@ -164,6 +174,33 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 		s.finish(k, &f)
 	}()
 	return nil
+}
+
+func (s *Spawner) post(dir string, given []int, log io.Writer) {
+	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		fmt.Fprintf(log, "ratchet: %v\n", err)
+		return
+	}
+	o, err := ParseOutput(data, given)
+	if err != nil {
+		fmt.Fprintf(log, "ratchet: out.json: %v\n", err)
+		return
+	}
+	ctx := context.Background()
+	for _, c := range o.Comments {
+		if _, err := s.poster.Comment(ctx, c.Number, c.Body); err != nil {
+			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
+		}
+	}
+	for _, r := range o.Replies {
+		if err := s.poster.Reply(ctx, r.Thread, r.Body, r.Resolve); err != nil {
+			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
+		}
+	}
 }
 
 func (s *Spawner) cmd(ctx context.Context, dir, prompt string) *exec.Cmd {

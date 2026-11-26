@@ -1,4 +1,4 @@
-# An issue opened by the bot waits for the owner's thumbs-up before a worker is spawned
+# An issue opened by the bot waits for the owner's ready label before a worker is spawned
 bot: ratchet-bot
 owner: owner
 issues:
@@ -6,4 +6,4 @@ issues:
     author: ratchet-bot
   - number: 2
     author: ratchet-bot
-    owner_thumbs_up: true
+    ready: true

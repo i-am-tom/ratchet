@@ -17,14 +17,14 @@ type Snapshot struct {
 }
 
 type Issue struct {
-	Number        int        `yaml:"number"`
-	Author        string     `yaml:"author"`
-	Body          string     `yaml:"body"`
-	Comments      []Comment  `yaml:"comments"`
-	SubIssues     []SubIssue `yaml:"sub_issues"`
-	PRs           []int      `yaml:"prs"`
-	BlockedBy     []int      `yaml:"blocked_by"`
-	OwnerThumbsUp bool       `yaml:"owner_thumbs_up"`
+	Number    int        `yaml:"number"`
+	Author    string     `yaml:"author"`
+	Body      string     `yaml:"body"`
+	Comments  []Comment  `yaml:"comments"`
+	SubIssues []SubIssue `yaml:"sub_issues"`
+	PRs       []int      `yaml:"prs"`
+	BlockedBy []int      `yaml:"blocked_by"`
+	Ready     bool       `yaml:"ready"`
 }
 
 type SubIssue struct {
@@ -48,11 +48,10 @@ type PR struct {
 }
 
 type Comment struct {
-	ID       int64     `yaml:"id"`
-	Author   string    `yaml:"author"`
-	Body     string    `yaml:"body"`
-	At       time.Time `yaml:"at"`
-	ThumbsUp []string  `yaml:"thumbs_up"`
+	ID     int64     `yaml:"id"`
+	Author string    `yaml:"author"`
+	Body   string    `yaml:"body"`
+	At     time.Time `yaml:"at"`
 }
 
 type Review struct {
@@ -164,7 +163,7 @@ func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 }
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
-	return i.Author == s.Bot && !i.OwnerThumbsUp
+	return i.Author == s.Bot && !i.Ready
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
@@ -390,9 +389,6 @@ func (s Snapshot) last(cs []Comment) Comment {
 		if (s.trusted(c.Author) || c.Author == s.Bot) && !c.At.Before(l.At) {
 			l = c
 		}
-	}
-	if l.Author == s.Bot && slices.Contains(l.ThumbsUp, s.Owner) {
-		l.Author = s.Owner
 	}
 	return l
 }

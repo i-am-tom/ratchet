@@ -1,4 +1,4 @@
-# A parent opened by the bot without a thumbs-up, whose sub-issues are all unsigned bot issues, spawns nothing
+# A parent opened by the bot without the ready label, whose sub-issues are all unsigned bot issues, spawns nothing
 bot: ratchet-bot
 owner: owner
 issues:

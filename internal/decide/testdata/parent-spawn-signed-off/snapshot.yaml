@@ -1,4 +1,4 @@
-# A stack worker is spawned only for signed-off sub-issues, leaving out bot-opened ones without the owner's thumbs-up
+# A stack worker is spawned only for signed-off sub-issues, leaving out bot-opened ones without the owner's ready label
 bot: ratchet-bot
 owner: owner
 issues:
@@ -15,6 +15,6 @@ issues:
     author: ratchet-bot
   - number: 3
     author: ratchet-bot
-    owner_thumbs_up: true
+    ready: true
   - number: 4
     author: owner

@@ -37,17 +37,17 @@ func TestSnapshotIssues(t *testing.T) {
 				Author: "owner",
 				Body:   "Plain issue",
 				Comments: []decide.Comment{
-					{ID: 3456789012, Author: "intern-beef", Body: "Question?", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), ThumbsUp: []string{"owner"}},
+					{ID: 3456789012, Author: "intern-beef", Body: "Question?", At: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)},
 					{ID: 3456789013, Author: "owner", Body: "Answer.", At: time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC)},
 				},
 			},
 			{
-				Number:        2,
-				Author:        "intern-beef",
-				Body:          "Parent",
-				SubIssues:     []decide.SubIssue{{Number: 3, State: "closed"}, {Number: 4, State: "open"}},
-				BlockedBy:     []int{5},
-				OwnerThumbsUp: true,
+				Number:    2,
+				Author:    "intern-beef",
+				Body:      "Parent",
+				SubIssues: []decide.SubIssue{{Number: 3, State: "closed"}, {Number: 4, State: "open"}},
+				BlockedBy: []int{5},
+				Ready:     true,
 			},
 			{
 				Number: 4,
@@ -61,7 +61,7 @@ func TestSnapshotIssues(t *testing.T) {
 		t.Errorf("got:\n%+v\nwant:\n%+v", s, want)
 	}
 
-	if !strings.Contains(bodies[0], `"owner":"acme"`) || !strings.Contains(bodies[0], `"name":"widgets"`) || !strings.Contains(bodies[0], `"cursor":null`) || !strings.Contains(bodies[0], "reactions(content: THUMBS_UP") {
+	if !strings.Contains(bodies[0], `"owner":"acme"`) || !strings.Contains(bodies[0], `"name":"widgets"`) || !strings.Contains(bodies[0], `"cursor":null`) || !strings.Contains(bodies[0], "labels(first: 25)") {
 		t.Errorf("first request: %s", bodies[0])
 	}
 	if !strings.Contains(bodies[1], `"cursor":"Y3Vyc29yOjI="`) {

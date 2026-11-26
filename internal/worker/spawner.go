@@ -141,19 +141,26 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 		return err
 	}
 	go func() {
-		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: log.Name()}
-		if err := cmd.Wait(); err != nil {
-			fmt.Fprintf(log, "ratchet: %v\n", err)
-			f.Status = err.Error()
+		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: path}
+		werr := cmd.Wait()
+		if werr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", werr)
+			f.Status = werr.Error()
 		}
 		if cmd.ProcessState != nil {
 			f.Status = cmd.ProcessState.String()
 		}
-		if err := s.worktrees.Remove(context.Background(), k); err != nil {
-			fmt.Fprintf(log, "ratchet: %v\n", err)
+		rerr := s.worktrees.Remove(context.Background(), k)
+		if rerr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", rerr)
 		}
 		log.Close()
-		fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, cmd.ProcessState, path)
+		if werr == nil && rerr == nil && os.Remove(path) == nil {
+			fmt.Fprintf(s.Stderr, "ratchet: %s %s\n", k, cmd.ProcessState)
+			f.Log = ""
+		} else {
+			fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, cmd.ProcessState, path)
+		}
 		s.finish(k, &f)
 	}()
 	return nil

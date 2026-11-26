@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,9 +69,17 @@ func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
 			s.Issues = append(s.Issues, is)
 		}
 		if !q.Repository.Issues.PageInfo.HasNextPage {
-			var err error
-			if s.PRs, err = c.prs(ctx); err != nil {
+			prs, links, err := c.prs(ctx)
+			if err != nil {
 				return s, err
+			}
+			s.PRs = prs
+			for k, i := range s.Issues {
+				for _, n := range links[i.Number] {
+					if !slices.Contains(s.Issues[k].PRs, n) {
+						s.Issues[k].PRs = append(s.Issues[k].PRs, n)
+					}
+				}
 			}
 			s.Merged, err = c.merged(ctx)
 			return s, err

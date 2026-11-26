@@ -1,0 +1,53 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {"hasNextPage": false, "endCursor": "Y3Vyc29yOjE="},
+        "nodes": [
+          {
+            "number": 12,
+            "author": {"login": "intern-beef"},
+            "baseRefName": "claude/issue-3-lower",
+            "headRefName": "claude/issue-4-upper",
+            "headRefOid": "5555555555555555555555555555555555555555",
+            "mergeable": "MERGEABLE",
+            "body": "Closes #4",
+            "closingIssuesReferences": {"nodes": []},
+            "commits": {"nodes": []},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 10,
+            "author": {"login": "intern-beef"},
+            "baseRefName": "main",
+            "headRefName": "claude/issue-4-dup",
+            "headRefOid": "6666666666666666666666666666666666666666",
+            "mergeable": "MERGEABLE",
+            "body": "",
+            "closingIssuesReferences": {"nodes": [{"number": 4, "repository": {"nameWithOwner": "acme/widgets"}}]},
+            "commits": {"nodes": []},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 13,
+            "author": {"login": "friend"},
+            "baseRefName": "main",
+            "headRefName": "elsewhere",
+            "headRefOid": "7777777777777777777777777777777777777777",
+            "mergeable": "MERGEABLE",
+            "body": "See #4",
+            "closingIssuesReferences": {"nodes": [{"number": 4, "repository": {"nameWithOwner": "acme/other"}}]},
+            "commits": {"nodes": []},
+            "reviews": {"nodes": []},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
+          }
+        ]
+      }
+    }
+  }
+}

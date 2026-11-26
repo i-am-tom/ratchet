@@ -70,6 +70,11 @@ repository webhook subscribes to `issues`, `issue_comment`,
 `pull_request_review_comment`, `pull_request_review_thread`, `check_suite`,
 `push` and `sub_issues`.
 
+Ratchet keeps running the code it started with: a merged change to Ratchet
+itself takes effect only after a restart. When an iteration merges such a
+change, the coordinator stops Ratchet, updates the local default branch to
+`origin/<default>` and runs the command above again.
+
 The loop stops when the caller tells it to stop.
 
 ## Workers

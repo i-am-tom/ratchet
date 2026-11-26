@@ -1,11 +1,14 @@
 package decide
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 )
+
+var ErrNativeStack = errors.New("pull request is part of a native stack")
 
 type Snapshot struct {
 	Bot     string   `yaml:"bot"`
@@ -88,14 +91,22 @@ type Failed struct {
 type Decision struct {
 	Kind        string
 	Number      int
+	Ref         string
 	Action      string
 	Detail      string
 	LastComment int64
 	State       string
 }
 
+func (d Decision) Name() string {
+	if d.Ref != "" {
+		return d.Ref
+	}
+	return fmt.Sprintf("#%d", d.Number)
+}
+
 func (d Decision) String() string {
-	s := fmt.Sprintf("%s #%d: %s", d.Kind, d.Number, d.Action)
+	s := fmt.Sprintf("%s %s: %s", d.Kind, d.Name(), d.Action)
 	if d.Detail != "" {
 		s += ": " + d.Detail
 	}
@@ -126,11 +137,11 @@ func Decide(s Snapshot, r Running) []Decision {
 		if p.Author != s.Bot {
 			continue
 		}
-		d := Decision{Action: "delete branch", Detail: p.Head}
+		d := Decision{Action: "delete"}
 		if k := s.above(p); k >= 0 {
 			d = skip(fmt.Sprintf("waiting for #%d to retarget", s.PRs[k].Number))
 		}
-		d.Kind, d.Number = "pr", p.Number
+		d.Kind, d.Ref = "branch", p.Head
 		ds = append(ds, d)
 	}
 	r.throttle(ds)
@@ -430,7 +441,7 @@ func (s Snapshot) stacks(ds []Decision) {
 		}
 	}
 	for k := range s.PRs {
-		if b, ok := busy[roots[k]]; ok && b != k && !strings.HasPrefix(ds[k].Action, "merge") {
+		if b, ok := busy[roots[k]]; ok && b != k && !(strings.HasPrefix(ds[k].Action, "merge") && ds[b].Detail == "worker running") {
 			ds[k] = skip(fmt.Sprintf("stack busy (#%d)", s.PRs[b].Number))
 		}
 	}

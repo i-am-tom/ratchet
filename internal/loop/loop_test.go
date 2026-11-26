@@ -87,7 +87,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 8, Action: "merge stacked"},
 	{Kind: "pr", Number: 9, Action: "mark ready"},
 	{Kind: "pr", Number: 10, Action: "spawn PR worker", Detail: "CI failed"},
-	{Kind: "pr", Number: 11, Action: "delete branch", Detail: "claude/a"},
+	{Kind: "branch", Ref: "claude/a", Action: "delete"},
 	{Kind: "pr", Number: 12, Action: "request re-review"},
 	{Kind: "pr", Number: 13, Action: "retarget", Detail: "main"},
 	{Kind: "pr", Number: 14, Action: "merge"},
@@ -122,24 +122,36 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND   NUMBER  SEEN  DECISION                                            RESULT
-issue  #1      11    spawn issue worker                                  done
-issue  #2      -     spawn stack worker: #3, #4                          done
-issue  #5      -     close parent: #3, #4                                done
-issue  #6      66    skip: awaiting sign-off                             -
-pr     #7      -     merge                                               done
-pr     #8      -     merge stacked                                       done
-pr     #9      -     mark ready                                          done
-pr     #10     -     spawn PR worker: CI failed                          done
-pr     #11     -     delete branch: claude/a                             done
-pr     #12     -     request re-review                                   done
-pr     #13     -     retarget: main                                      done
-pr     #14     -     merge                                               done
-pr     #15     -     merge stacked                                       done
-pr     #16     -     report failed worker: exit status 1, log pr-16.log  done
+	table := `KIND    NUMBER    SEEN  DECISION                                            RESULT
+issue   #1        11    spawn issue worker                                  done
+issue   #2        -     spawn stack worker: #3, #4                          done
+issue   #5        -     close parent: #3, #4                                done
+issue   #6        66    skip: awaiting sign-off                             -
+pr      #7        -     merge                                               done
+pr      #8        -     merge stacked                                       done
+pr      #9        -     mark ready                                          done
+pr      #10       -     spawn PR worker: CI failed                          done
+branch  claude/a  -     delete                                              done
+pr      #12       -     request re-review                                   done
+pr      #13       -     retarget: main                                      done
+pr      #14       -     merge                                               done
+pr      #15       -     merge stacked                                       done
+pr      #16       -     report failed worker: exit status 1, log pr-16.log  done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestPerformNativeStackRetargetIsNotAnError(t *testing.T) {
+	f := &fake{fail: map[string]error{"retarget #13 main": decide.ErrNativeStack}}
+	ds := []decide.Decision{{Kind: "pr", Number: 13, Action: "retarget", Detail: "main"}}
+	var out bytes.Buffer
+	if err := perform(context.Background(), f, f, snap, ds, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "waiting for GitHub to retarget") {
+		t.Errorf("table:\n%s", out.String())
 	}
 }
 

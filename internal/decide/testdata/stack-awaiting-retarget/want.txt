@@ -1,2 +1,2 @@
 pr #2: retarget: main
-pr #1: skip: waiting for #2 to retarget
+branch a: skip: waiting for #2 to retarget

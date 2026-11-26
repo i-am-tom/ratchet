@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/i-am-tom/ratchet/internal/decide"
 )
 
 func (c *Client) do(ctx context.Context, method, path string, body any) error {
@@ -81,7 +83,11 @@ func (c *Client) DeleteBranch(ctx context.Context, branch string) error {
 }
 
 func (c *Client) Retarget(ctx context.Context, n int, base string) error {
-	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"base": base})
+	err := c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"base": base})
+	if err != nil && strings.Contains(err.Error(), "422") && strings.Contains(err.Error(), "part of a stack") {
+		return decide.ErrNativeStack
+	}
+	return err
 }
 
 func (c *Client) EditIssueBody(ctx context.Context, n int, body string) error {

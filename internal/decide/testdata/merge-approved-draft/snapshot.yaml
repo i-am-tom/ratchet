@@ -15,7 +15,7 @@ prs:
   - number: 2
     author: ratchet-bot
     draft: true
-    base: main
+    base: other
     head: b
     ci: success
     mergeable: yes

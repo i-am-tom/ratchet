@@ -78,6 +78,10 @@ func (c *Client) MergeStacked(ctx context.Context, n int, sha string) error {
 	})
 }
 
+func (c *Client) UpdateBranch(ctx context.Context, n int, sha string) error {
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("/pulls/%d/update-branch", n), map[string]string{"expected_head_sha": sha})
+}
+
 func (c *Client) DeleteBranch(ctx context.Context, branch string) error {
 	return c.do(ctx, http.MethodDelete, "/git/refs/heads/"+branch, nil)
 }

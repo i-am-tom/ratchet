@@ -14,7 +14,7 @@ func at(day, hour int) time.Time {
 }
 
 func TestSnapshotPRs(t *testing.T) {
-	s, bodies := snapshot(t, "issues_none.json", "prs_1.json", "prs_2.json", "merged_none.json")
+	s, bodies := snapshot(t, "issues_none.json", "prs_1.json", "prs_2.json", "compare_behind.json", "merged_none.json")
 
 	want := []decide.PR{
 		{
@@ -26,6 +26,7 @@ func TestSnapshotPRs(t *testing.T) {
 			SHA:       "1111111111111111111111111111111111111111",
 			CI:        "success",
 			Mergeable: "yes",
+			Behind:    true,
 			Reviews:   []decide.Review{{ID: 501, Commit: "1111111111111111111111111111111111111111", Author: "owner", State: "APPROVED", At: at(2, 9)}},
 			Comments:  []decide.Comment{{ID: 3456789100, Author: "owner", Body: "Looks good", At: at(2, 8)}},
 		},
@@ -76,6 +77,9 @@ func TestSnapshotPRs(t *testing.T) {
 	}
 	if !strings.Contains(bodies[2], `"cursor":"Y3Vyc29yOjI="`) {
 		t.Errorf("second PR request: %s", bodies[2])
+	}
+	if !strings.Contains(bodies[3], "GET /repos/acme/widgets/compare/main...1111111111111111111111111111111111111111?per_page=1 ") {
+		t.Errorf("compare request: %s", bodies[3])
 	}
 }
 

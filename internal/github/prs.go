@@ -2,7 +2,9 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -106,11 +108,35 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, map[int][]int, error) {
 		vars["cursor"] = githubv4.NewString(q.Repository.PullRequests.PageInfo.EndCursor)
 	}
 	for i := range ps {
+		if err := c.behind(ctx, &ps[i]); err != nil {
+			return ps, links, err
+		}
 		if err := c.stale(ctx, &ps[i], ps); err != nil {
 			return ps, links, err
 		}
 	}
 	return ps, links, nil
+}
+
+func (c *Client) behind(ctx context.Context, p *decide.PR) error {
+	approved := slices.ContainsFunc(p.Reviews, func(r decide.Review) bool {
+		return r.Author == c.Owner && r.State == "APPROVED"
+	})
+	if p.CI != "success" || p.Mergeable != "yes" || !approved {
+		return nil
+	}
+	b, err := c.send(ctx, http.MethodGet, fmt.Sprintf("/compare/%s...%s?per_page=1", p.Base, p.SHA), "application/vnd.github+json", nil)
+	if err != nil {
+		return err
+	}
+	var r struct {
+		BehindBy int `json:"behind_by"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	p.Behind = r.BehindBy > 0
+	return nil
 }
 
 func toPR(p pr) (decide.PR, error) {

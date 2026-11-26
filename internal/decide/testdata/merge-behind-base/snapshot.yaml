@@ -1,0 +1,14 @@
+# An approved green PR whose CI ran on an older base has its branch updated instead of merging
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    behind: true
+    reviews:
+      - author: owner
+        state: APPROVED

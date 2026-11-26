@@ -143,6 +143,10 @@ func (c *Client) EnsureBodyCloses(ctx context.Context, head string, n int) error
 	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", prs[0].Number), map[string]string{"body": body})
 }
 
+func (c *Client) OpenIssue(ctx context.Context, title, body string) error {
+	return c.do(ctx, http.MethodPost, "/issues", map[string]string{"title": title, "body": body + c.footer})
+}
+
 func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {
 	b, err := c.send(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), "application/vnd.github+json", map[string]string{"body": body + c.footer})
 	if err != nil {

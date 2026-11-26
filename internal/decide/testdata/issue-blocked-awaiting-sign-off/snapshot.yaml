@@ -1,0 +1,10 @@
+# An issue both blocked and awaiting sign-off is skipped as blocked
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: ratchet-bot
+    blocked_by: [2]
+  - number: 2
+    author: owner
+    prs: [10]

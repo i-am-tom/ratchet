@@ -114,12 +114,12 @@ func Decide(s Snapshot, r Running) []Decision {
 func issue(s Snapshot, r Running, i Issue) Decision {
 	if p := s.parentOf(i.Number); p != 0 {
 		d := skip(fmt.Sprintf("part of #%d", p))
-		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || parent(s, r, s.find(p)).Action == "spawn stack worker" && !s.awaitingSignOff(i) {
+		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == "spawn stack worker" && !s.awaitingSignOff(i) {
 			return d
 		}
 		return s.discuss(r, i, d)
 	}
-	if len(i.SubIssues) > 0 {
+	if len(i.SubIssues) > 0 && len(i.BlockedBy) == 0 {
 		return parent(s, r, i)
 	}
 	switch {
@@ -127,10 +127,10 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
-	case s.awaitingSignOff(i):
-		return s.discuss(r, i, skip("awaiting sign-off"))
 	case len(i.BlockedBy) > 0:
 		return s.discuss(r, i, skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0])))
+	case s.awaitingSignOff(i):
+		return s.discuss(r, i, skip("awaiting sign-off"))
 	case s.last(i.Comments).Author == s.Bot:
 		return skip("waiting on answer")
 	case slices.Contains(r.Issues, i.Number):

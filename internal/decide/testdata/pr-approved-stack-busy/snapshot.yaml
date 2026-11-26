@@ -1,0 +1,19 @@
+# A stack-busy skip on an approved PR carries the approval
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: failure
+    mergeable: yes

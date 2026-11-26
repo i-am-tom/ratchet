@@ -117,7 +117,7 @@ func Decide(s Snapshot, r Running) []Decision {
 	}
 	s.stacks(prs)
 	for k, p := range s.PRs {
-		d := prs[k]
+		d := s.carryApproval(p, prs[k])
 		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
 		ds = append(ds, d)
 	}
@@ -355,6 +355,16 @@ func (s Snapshot) outstanding(p PR) []string {
 		}
 	}
 	return why
+}
+
+func (s Snapshot) carryApproval(p PR, d Decision) Decision {
+	switch reason(d) {
+	case "worker running", "stack worker running on #N", "stack busy (#N)":
+		if s.approved(p) && !s.LatestReview(p).DiffChanged {
+			d.Detail = "approved, " + d.Detail
+		}
+	}
+	return d
 }
 
 func (s Snapshot) stacks(ds []Decision) {

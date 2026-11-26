@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strconv"
 	"syscall"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/config"
 	"github.com/i-am-tom/ratchet/internal/decide"
@@ -50,6 +52,7 @@ func once(ctx context.Context, args []string, api string, stdout, stderr io.Writ
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	fmt.Fprintln(stdout, banner())
 	cfg, gh, err := setup(ctx, *path, api)
 	if err == nil && *dry {
 		err = loop.DryRun(ctx, gh, decide.Running{}, stdout)
@@ -110,11 +113,43 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 			}
 		}
 	}()
+	fmt.Fprintln(stdout, banner())
+	refresh := loop.Terminal(stdout)
 	loop.Run(ctx, func(ctx context.Context) (bool, error) {
+		if refresh {
+			fmt.Fprintf(stdout, "\x1b[H\x1b[2J%s · updated %s\n\n", banner(), time.Now().Format(time.TimeOnly))
+		}
 		return loop.Iterate(ctx, gh, s, stdout)
 	}, events, *untilIdle, stderr)
 	drain(s, events, stderr)
 	return 0
+}
+
+func banner() string {
+	v, rev, dirty := "devel", "", false
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		if bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+			v = bi.Main.Version
+		}
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				rev = s.Value
+			case "vcs.modified":
+				dirty = s.Value == "true"
+			}
+		}
+	}
+	if len(rev) > 12 {
+		rev = rev[:12]
+	}
+	if dirty {
+		rev += "+dirty"
+	}
+	if rev != "" {
+		v += " (" + rev + ")"
+	}
+	return "ratchet " + v
 }
 
 func localURL(a net.Addr) string {

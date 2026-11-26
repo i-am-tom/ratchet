@@ -1,10 +1,12 @@
 package loop
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"text/tabwriter"
 
@@ -140,8 +142,29 @@ func find(snap decide.Snapshot, n int) decide.PR {
 	return decide.PR{}
 }
 
+const (
+	bold  = "\x1b[1m"
+	red   = "\x1b[31m"
+	green = "\x1b[32m"
+	reset = "\x1b[0m"
+)
+
+func Terminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
 func report(w io.Writer, ds []decide.Decision, results []string) {
-	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	io.WriteString(w, render(ds, results, Terminal(w)))
+}
+
+func render(ds []decide.Decision, results []string, pretty bool) string {
+	var buf bytes.Buffer
+	tw := tabwriter.NewWriter(&buf, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "KIND\tNUMBER\tSEEN\tDECISION\tRESULT")
 	for i, d := range ds {
 		seen := "-"
@@ -152,11 +175,32 @@ func report(w io.Writer, ds []decide.Decision, results []string) {
 		if d.Detail != "" {
 			decision += ": " + d.Detail
 		}
-		result := "-"
-		if i < len(results) && results[i] != "" {
-			result = results[i]
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", d.Kind, d.Name(), seen, decision, result)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", d.Kind, d.Name(), seen, decision, result(results, i))
 	}
 	tw.Flush()
+	if !pretty {
+		return buf.String()
+	}
+	lines := strings.SplitAfter(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	var out strings.Builder
+	out.WriteString(bold + strings.TrimSuffix(lines[0], "\n") + reset + "\n")
+	for i, line := range lines[1:] {
+		line = strings.TrimSuffix(line, "\n")
+		r := result(results, i)
+		switch {
+		case r == "done":
+			line = strings.TrimSuffix(line, r) + green + r + reset
+		case strings.HasPrefix(r, "error: "):
+			line = strings.TrimSuffix(line, r) + red + r + reset
+		}
+		out.WriteString(line + "\n")
+	}
+	return out.String()
+}
+
+func result(results []string, i int) string {
+	if i < len(results) && results[i] != "" {
+		return results[i]
+	}
+	return "-"
 }

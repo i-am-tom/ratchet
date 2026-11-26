@@ -88,6 +88,15 @@ func TestOnceDryRun(t *testing.T) {
 	if !regexp.MustCompile(`issue +#1 +- +spawn issue worker +-\n`).MatchString(stdout.String()) {
 		t.Errorf("stdout:\n%s", stdout.String())
 	}
+	if !strings.HasPrefix(stdout.String(), "ratchet ") {
+		t.Errorf("stdout = %q, want version banner first", stdout.String())
+	}
+}
+
+func TestBanner(t *testing.T) {
+	if b := banner(); !strings.HasPrefix(b, "ratchet ") || b == "ratchet " {
+		t.Errorf("banner = %q, want ratchet plus a version", b)
+	}
 }
 
 func TestOnceMissingConfig(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -195,6 +196,43 @@ pr    #12     -     rebase      error: unknown action "rebase"
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestRenderPrettyColorsHeaderAndResults(t *testing.T) {
+	ds := []decide.Decision{
+		{Kind: "pr", Number: 7, Action: "merge"},
+		{Kind: "pr", Number: 8, Action: "merge"},
+		{Kind: "issue", Number: 6, Action: "skip"},
+	}
+	results := []string{"done", "error: boom", ""}
+	got := render(ds, results, true)
+	for _, want := range []string{
+		bold + "KIND",
+		green + "done" + reset,
+		red + "error: boom" + reset,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("render missing %q:\n%q", want, got)
+		}
+	}
+	plain := strings.NewReplacer(bold, "", green, "", red, "", reset, "").Replace(got)
+	if plain != render(ds, results, false) {
+		t.Errorf("stripped pretty output differs from plain:\n%q\n%q", plain, render(ds, results, false))
+	}
+}
+
+func TestTerminal(t *testing.T) {
+	if Terminal(&bytes.Buffer{}) {
+		t.Error("buffer is not a terminal")
+	}
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if !Terminal(f) {
+		t.Error("/dev/null is a character device")
 	}
 }
 

@@ -46,6 +46,7 @@ type SubIssue struct {
 type PR struct {
 	Number    int       `yaml:"number"`
 	Author    string    `yaml:"author"`
+	Title     string    `yaml:"title"`
 	CreatedAt time.Time `yaml:"created"`
 	Draft     bool      `yaml:"draft"`
 	Base      string    `yaml:"base"`

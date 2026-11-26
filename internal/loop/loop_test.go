@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 )
@@ -79,11 +81,11 @@ func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 }
 
 var snap = decide.Snapshot{Owner: "owner", PRs: []decide.PR{
-	{Number: 7, SHA: "aaa"},
-	{Number: 8, SHA: "bbb"},
-	{Number: 14, SHA: "eee", Draft: true},
-	{Number: 15, SHA: "fff", Draft: true},
-	{Number: 12, SHA: "ddd", Reviews: []decide.Review{{ID: 99, Commit: "ccc", Author: "owner", State: "APPROVED", DiffChanged: true}}},
+	{Number: 7, SHA: "aaa", Title: "Add widgets"},
+	{Number: 8, SHA: "bbb", Title: "Fix gadgets"},
+	{Number: 14, SHA: "eee", Draft: true, Title: "Draft one"},
+	{Number: 15, SHA: "fff", Draft: true, Title: "Draft two"},
+	{Number: 12, SHA: "ddd", Title: "Re-review me", Reviews: []decide.Review{{ID: 99, Commit: "ccc", Author: "owner", State: "APPROVED", DiffChanged: true}}},
 }}
 
 var decisions = []decide.Decision{
@@ -134,23 +136,23 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND    NUMBER    SEEN  DECISION                                            RESULT
-issue   #1        11    spawn issue worker                                  done
-issue   #2        -     spawn stack worker: #3, #4                          done
-issue   #5        -     close parent: #3, #4                                done
-issue   #6        66    skip: awaiting sign-off                             -
-pr      #7        -     merge                                               done
-pr      #8        -     merge stacked                                       done
-pr      #9        -     mark ready                                          done
-pr      #10       -     spawn PR worker: CI failed                          done
-branch  claude/a  -     delete                                              done
-pr      #12       -     request re-review                                   done
-pr      #13       -     retarget: main                                      done
-pr      #14       -     merge                                               done
-pr      #15       -     merge stacked                                       done
-pr      #16       -     report failed worker: exit status 1, log pr-16.log  done
-branch  main      -     open issue: test                                    done
-pr      #7        -     update branch                                       done
+	table := `KIND    NUMBER    TITLE         SEEN  DECISION                                            RESULT
+issue   #1        -             11    spawn issue worker                                  done
+issue   #2        -             -     spawn stack worker: #3, #4                          done
+issue   #5        -             -     close parent: #3, #4                                done
+issue   #6        -             66    skip: awaiting sign-off                             -
+pr      #7        Add widgets   -     merge                                               done
+pr      #8        Fix gadgets   -     merge stacked                                       done
+pr      #9        -             -     mark ready                                          done
+pr      #10       -             -     spawn PR worker: CI failed                          done
+branch  claude/a  -             -     delete                                              done
+pr      #12       Re-review me  -     request re-review                                   done
+pr      #13       -             -     retarget: main                                      done
+pr      #14       Draft one     -     merge                                               done
+pr      #15       Draft two     -     merge stacked                                       done
+pr      #16       -             -     report failed worker: exit status 1, log pr-16.log  done
+branch  main      -             -     open issue: test                                    done
+pr      #7        Add widgets   -     update branch                                       done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
@@ -188,13 +190,70 @@ func TestPerformReportsFailuresAndCarriesOn(t *testing.T) {
 	if want := []string{"merge #7 aaa", "mark ready #9"}; !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND  NUMBER  SEEN  DECISION    RESULT
-pr    #7      -     merge       error: boom
-pr    #9      -     mark ready  done
-pr    #12     -     rebase      error: unknown action "rebase"
+	table := `KIND  NUMBER  TITLE         SEEN  DECISION    RESULT
+pr    #7      Add widgets   -     merge       error: boom
+pr    #9      -             -     mark ready  done
+pr    #12     Re-review me  -     rebase      error: unknown action "rebase"
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestRenderPrettyColorsHeaderAndResults(t *testing.T) {
+	ds := []decide.Decision{
+		{Kind: "pr", Number: 7, Action: "merge"},
+		{Kind: "pr", Number: 8, Action: "merge"},
+		{Kind: "issue", Number: 6, Action: "skip"},
+	}
+	results := []string{"done", "error: boom", ""}
+	got := render(decide.Snapshot{}, ds, results, true, 0)
+	for _, want := range []string{
+		bold + "KIND",
+		green + "done" + reset,
+		red + "error: boom" + reset,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("render missing %q:\n%q", want, got)
+		}
+	}
+	plain := strings.NewReplacer(bold, "", green, "", red, "", reset, "").Replace(got)
+	if plain != render(decide.Snapshot{}, ds, results, false, 0) {
+		t.Errorf("stripped pretty output differs from plain:\n%q\n%q", plain, render(decide.Snapshot{}, ds, results, false, 0))
+	}
+}
+
+func TestRenderTruncatesTitlesToFit(t *testing.T) {
+	s := decide.Snapshot{PRs: []decide.PR{{Number: 7, Title: strings.Repeat("x", 50)}}}
+	ds := []decide.Decision{{Kind: "pr", Number: 7, Action: "merge"}}
+	got := render(s, ds, nil, false, 60)
+	for line := range strings.Lines(got) {
+		if n := utf8.RuneCountInString(strings.TrimSuffix(line, "\n")); n > 60 {
+			t.Errorf("line is %d columns, want at most 60: %q", n, line)
+		}
+	}
+	if !strings.Contains(got, "x…") {
+		t.Errorf("want an ellipsis-truncated title:\n%s", got)
+	}
+	if narrow := render(s, ds, nil, false, 10); !strings.Contains(narrow, strings.Repeat("x", 5)+"…") || strings.Contains(narrow, strings.Repeat("x", 6)) {
+		t.Errorf("want a minimum of 5 title characters plus an ellipsis:\n%s", narrow)
+	}
+	if wide := render(s, ds, nil, false, 0); !strings.Contains(wide, strings.Repeat("x", 50)) {
+		t.Errorf("want the full title without a width:\n%s", wide)
+	}
+}
+
+func TestTerminal(t *testing.T) {
+	if Terminal(&bytes.Buffer{}) {
+		t.Error("buffer is not a terminal")
+	}
+	f, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if !Terminal(f) {
+		t.Error("/dev/null is a character device")
 	}
 }
 

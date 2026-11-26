@@ -26,7 +26,7 @@ func TestSnapshotPRs(t *testing.T) {
 			SHA:       "1111111111111111111111111111111111111111",
 			CI:        "success",
 			Mergeable: "yes",
-			Reviews:   []decide.Review{{Author: "owner", State: "APPROVED", At: at(2, 9)}},
+			Reviews:   []decide.Review{{ID: 501, Commit: "1111111111111111111111111111111111111111", Author: "owner", State: "APPROVED", At: at(2, 9)}},
 			Comments:  []decide.Comment{{ID: 3456789100, Author: "owner", Body: "Looks good", At: at(2, 8)}},
 		},
 		{
@@ -47,8 +47,8 @@ func TestSnapshotPRs(t *testing.T) {
 			CI:        "pending",
 			Mergeable: "unknown",
 			Reviews: []decide.Review{
-				{Author: "owner", State: "CHANGES_REQUESTED", At: at(3, 9)},
-				{Author: "intern-beef", State: "PENDING"},
+				{ID: 502, Commit: "0000000000000000000000000000000000000000", Author: "owner", State: "CHANGES_REQUESTED", At: at(3, 9)},
+				{ID: 503, Author: "intern-beef", State: "PENDING"},
 			},
 			Threads: []decide.Thread{
 				{Resolved: true, Comments: []decide.Comment{

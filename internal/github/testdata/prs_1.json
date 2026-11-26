@@ -14,7 +14,7 @@
             "mergeable": "MERGEABLE",
             "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
             "reviews": {"nodes": [
-              {"author": {"login": "owner"}, "state": "APPROVED", "submittedAt": "2026-11-02T09:00:00Z"}
+              {"fullDatabaseId": "501", "author": {"login": "owner"}, "state": "APPROVED", "submittedAt": "2026-11-02T09:00:00Z", "commit": {"oid": "1111111111111111111111111111111111111111"}}
             ]},
             "comments": {"nodes": [
               {"fullDatabaseId": "3456789100", "author": {"login": "owner"}, "body": "Looks good", "createdAt": "2026-11-02T08:00:00Z"}

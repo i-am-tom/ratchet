@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 	"github.com/shurcooL/githubv4"
@@ -24,9 +25,11 @@ type pr struct {
 	} `graphql:"commits(last: 1)"`
 	Reviews struct {
 		Nodes []struct {
-			Author      actor
-			State       string
-			SubmittedAt *githubv4.DateTime
+			FullDatabaseID string `graphql:"fullDatabaseId"`
+			Author         actor
+			State          string
+			SubmittedAt    *githubv4.DateTime
+			Commit         *struct{ Oid string }
 		}
 	} `graphql:"reviews(last: 100)"`
 	Comments      struct{ Nodes []comment } `graphql:"comments(last: 100)"`
@@ -62,6 +65,9 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, error) {
 			if err != nil {
 				return ps, err
 			}
+			if err := c.stale(ctx, &d); err != nil {
+				return ps, err
+			}
 			ps = append(ps, d)
 		}
 		if !q.Repository.PullRequests.PageInfo.HasNextPage {
@@ -91,7 +97,14 @@ func toPR(p pr) (decide.PR, error) {
 		d.CI = ci(n[0].Commit.StatusCheckRollup.State)
 	}
 	for _, r := range p.Reviews.Nodes {
-		rv := decide.Review{Author: r.Author.Login, State: r.State}
+		id, err := strconv.ParseInt(r.FullDatabaseID, 10, 64)
+		if err != nil {
+			return decide.PR{}, err
+		}
+		rv := decide.Review{ID: id, Author: r.Author.Login, State: r.State}
+		if r.Commit != nil {
+			rv.Commit = r.Commit.Oid
+		}
 		if r.SubmittedAt != nil {
 			rv.At = r.SubmittedAt.Time
 		}
@@ -105,6 +118,24 @@ func toPR(p pr) (decide.PR, error) {
 		d.Threads = append(d.Threads, decide.Thread{Resolved: t.IsResolved, Comments: cs})
 	}
 	return d, nil
+}
+
+func (c *Client) stale(ctx context.Context, p *decide.PR) error {
+	for i, r := range p.Reviews {
+		if r.Author != c.Owner || r.State != "APPROVED" || r.Commit == "" || r.Commit == p.SHA {
+			continue
+		}
+		old, err := c.diff(ctx, p.Base, r.Commit)
+		if err != nil {
+			return err
+		}
+		head, err := c.diff(ctx, p.Base, p.SHA)
+		if err != nil {
+			return err
+		}
+		p.Reviews[i].DiffChanged = old != head
+	}
+	return nil
 }
 
 func ci(state string) string {

@@ -83,3 +83,12 @@ func (c *Client) DeleteBranch(ctx context.Context, branch string) error {
 func (c *Client) Retarget(ctx context.Context, n int, base string) error {
 	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"base": base})
 }
+
+func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {
+	b, err := c.send(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), "application/vnd.github+json", map[string]string{"body": body + c.footer})
+	if err != nil {
+		return 0, err
+	}
+	var r struct{ ID int64 }
+	return r.ID, json.Unmarshal(b, &r)
+}

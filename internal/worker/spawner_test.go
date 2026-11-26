@@ -30,7 +30,7 @@ func wait(t *testing.T, s *Spawner) {
 func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	w, head := setup(t)
 	s := New(w, []string{"sh", "-c", "cat; echo; git rev-parse HEAD; pwd; echo $GH_TOKEN"}, "tok", 2, prompt)
-	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}
+	d := decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker", State: "comment 1"}
 	if err := s.Spawn(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
@@ -38,10 +38,17 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 		t.Errorf("running = %+v", got)
 	}
 	wait(t, s)
-	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{}) {
+	log := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7.log")
+	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 0", Log: log}
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after exit = %+v", got)
 	}
-	out, err := os.ReadFile(filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7.log"))
+	s.Reported("issue", 7, 99)
+	failed.Report = 99
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Failed: []decide.Failed{failed}}) {
+		t.Errorf("running after report = %+v", got)
+	}
+	out, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,9 +92,9 @@ func TestSpawnCapsParallelism(t *testing.T) {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(10 * time.Second)
-	for !reflect.DeepEqual(s.Running(), decide.Running{}) {
+	for r := s.Running(); len(r.Issues)+len(r.Stacks) > 0; r = s.Running() {
 		if time.Now().After(deadline) {
-			t.Fatalf("still running: %+v", s.Running())
+			t.Fatalf("still running: %+v", r)
 		}
 		wait(t, s)
 	}
@@ -109,6 +116,16 @@ func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 	}
 	if err := os.WriteFile(release, nil, 0o644); err != nil {
 		t.Fatal(err)
+	}
+	wait(t, s)
+	if got := s.Running().Failed; len(got) != 1 {
+		t.Fatalf("failed = %+v, want one", got)
+	}
+	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{9}}) {
+		t.Errorf("running after respawn = %+v", got)
 	}
 	wait(t, s)
 }

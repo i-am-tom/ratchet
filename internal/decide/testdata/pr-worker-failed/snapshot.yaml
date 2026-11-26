@@ -1,0 +1,22 @@
+# A PR whose failed worker was reported and that hasn't changed since is skipped
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    sha: aaa
+    ci: failure
+    comments:
+      - id: 10
+        author: ratchet-bot
+        at: 2026-01-01T00:00:00Z
+running:
+  failed:
+    - kind: pr
+      number: 1
+      state: "sha aaa, comment 0"
+      status: exit status 0
+      log: .ratchet/logs/pr-1.log
+      report: 10

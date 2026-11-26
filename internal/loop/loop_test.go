@@ -56,7 +56,15 @@ func (f *fake) RequestReReview(_ context.Context, pr int, review int64, from, to
 	return f.record(fmt.Sprintf("request re-review #%d %d %s..%s", pr, review, from, to))
 }
 
+func (f *fake) Comment(_ context.Context, n int, body string) (int64, error) {
+	return 42, f.record(fmt.Sprintf("comment #%d %s", n, body))
+}
+
 func (f *fake) Running() decide.Running { return f.running }
+
+func (f *fake) Reported(kind string, n int, comment int64) {
+	f.record(fmt.Sprintf("reported %s #%d %d", kind, n, comment))
+}
 
 func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 	return f.record(fmt.Sprintf("%s #%d", d.Action, d.Number))
@@ -84,6 +92,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 13, Action: "retarget", Detail: "main"},
 	{Kind: "pr", Number: 14, Action: "merge"},
 	{Kind: "pr", Number: 15, Action: "merge stacked"},
+	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1, log pr-16.log"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -107,24 +116,27 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge #14 eee",
 		"mark ready #15",
 		"merge stacked #15 fff",
+		"comment #16 The last worker here exited without changing anything (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
+		"reported pr #16 42",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND   NUMBER  SEEN  DECISION                    RESULT
-issue  #1      11    spawn issue worker          done
-issue  #2      -     spawn stack worker: #3, #4  done
-issue  #5      -     close parent: #3, #4        done
-issue  #6      66    skip: awaiting sign-off     -
-pr     #7      -     merge                       done
-pr     #8      -     merge stacked               done
-pr     #9      -     mark ready                  done
-pr     #10     -     spawn PR worker: CI failed  done
-pr     #11     -     delete branch: claude/a     done
-pr     #12     -     request re-review           done
-pr     #13     -     retarget: main              done
-pr     #14     -     merge                       done
-pr     #15     -     merge stacked               done
+	table := `KIND   NUMBER  SEEN  DECISION                                            RESULT
+issue  #1      11    spawn issue worker                                  done
+issue  #2      -     spawn stack worker: #3, #4                          done
+issue  #5      -     close parent: #3, #4                                done
+issue  #6      66    skip: awaiting sign-off                             -
+pr     #7      -     merge                                               done
+pr     #8      -     merge stacked                                       done
+pr     #9      -     mark ready                                          done
+pr     #10     -     spawn PR worker: CI failed                          done
+pr     #11     -     delete branch: claude/a                             done
+pr     #12     -     request re-review                                   done
+pr     #13     -     retarget: main                                      done
+pr     #14     -     merge                                               done
+pr     #15     -     merge stacked                                       done
+pr     #16     -     report failed worker: exit status 1, log pr-16.log  done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

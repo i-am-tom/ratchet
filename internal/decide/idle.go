@@ -13,6 +13,7 @@ var reasons = map[string]bool{
 	"has PR #N":                          true,
 	"part of #N":                         true,
 	"waiting for #N to merge":            true,
+	"worker failed":                      true,
 	"worker running":                     false,
 	"worker running on #N":               false,
 	"stack worker running":               false,

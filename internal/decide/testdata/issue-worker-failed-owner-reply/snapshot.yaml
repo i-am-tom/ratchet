@@ -1,0 +1,21 @@
+# An owner reply after the failure report counts as a change, so the worker is respawned
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: ratchet-bot
+        at: 2026-01-01T00:00:00Z
+      - id: 11
+        author: owner
+        at: 2026-01-02T00:00:00Z
+running:
+  failed:
+    - kind: issue
+      number: 1
+      state: "comment 0, PRs [], sub-issues 0"
+      status: exit status 1
+      log: .ratchet/logs/issue-1.log
+      report: 10

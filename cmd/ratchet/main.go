@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -53,6 +54,9 @@ func once(ctx context.Context, args []string, api string, stdout, stderr io.Writ
 	} else if err == nil {
 		s := spawner(cfg)
 		if err = s.GC(ctx); err == nil {
+			err = s.Check(ctx)
+		}
+		if err == nil {
 			_, err = loop.Iterate(ctx, gh, s, stdout)
 			wait(ctx, s, s.Exited)
 		}
@@ -78,7 +82,7 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		return 1
 	}
 	s := spawner(cfg)
-	if err := s.GC(ctx); err != nil {
+	if err := errors.Join(s.GC(ctx), s.Check(ctx)); err != nil {
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
 	}
@@ -121,7 +125,7 @@ func setup(ctx context.Context, path, api string) (*config.Config, *github.Clien
 
 func spawner(cfg *config.Config) *worker.Spawner {
 	w := worker.Worktrees{Checkout: cfg.Checkout, Branch: "main"}
-	return worker.New(w, cfg.Worker.Command, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo))
+	return worker.New(w, cfg.Worker.Command, cfg.Token, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo))
 }
 
 func busy(r decide.Running) bool {

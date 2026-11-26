@@ -395,7 +395,7 @@ func (s Snapshot) stacks(ds []Decision) {
 		}
 	}
 	for k := range s.PRs {
-		if b, ok := busy[roots[k]]; ok && b != k && !strings.HasPrefix(ds[k].Action, "merge") {
+		if b, ok := busy[roots[k]]; ok && b != k && !(strings.HasPrefix(ds[k].Action, "merge") && ds[b].Detail == "worker running") {
 			ds[k] = skip(fmt.Sprintf("stack busy (#%d)", s.PRs[b].Number))
 		}
 	}

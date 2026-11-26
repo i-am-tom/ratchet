@@ -27,6 +27,7 @@ func (w Worktrees) Create(ctx context.Context, key string) (string, error) {
 	if err := git(ctx, w.Checkout, "fetch", "origin", w.Branch); err != nil {
 		return "", err
 	}
+	_ = git(ctx, w.Checkout, "fetch", ".", "refs/remotes/origin/"+w.Branch+":refs/heads/"+w.Branch)
 	path := filepath.Join(w.dir(), key)
 	if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
 		return "", err

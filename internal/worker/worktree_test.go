@@ -110,3 +110,14 @@ func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 		t.Errorf("worktree list:\n%s", list)
 	}
 }
+
+func TestCreateFastForwardsDefaultBranch(t *testing.T) {
+	w, head := setup(t)
+	run(t, w.Checkout, "git", "checkout", "-q", "--detach")
+	if _, err := w.Create(context.Background(), "issue-1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := run(t, w.Checkout, "git", "rev-parse", "main"); got != head {
+		t.Errorf("main = %s, want %s", got, head)
+	}
+}

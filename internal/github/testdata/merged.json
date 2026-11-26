@@ -1,0 +1,4 @@
+{"data":{"repository":{"pullRequests":{"nodes":[
+  {"number":20,"author":{"login":"intern-beef"},"headRefName":"claude/issue-1-bottom","headRef":{"name":"claude/issue-1-bottom"}},
+  {"number":21,"author":{"login":"intern-beef"},"headRefName":"claude/issue-2-gone","headRef":null}
+]}}}}

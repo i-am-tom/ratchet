@@ -43,6 +43,10 @@ func (f *fake) CloseParent(_ context.Context, issue int, summary string) error {
 	return f.record(fmt.Sprintf("close parent #%d %s", issue, summary))
 }
 
+func (f *fake) DeleteBranch(_ context.Context, branch string) error {
+	return f.record("delete branch " + branch)
+}
+
 func (f *fake) Running() decide.Running { return f.running }
 
 func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
@@ -60,6 +64,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 8, Action: "merge stacked"},
 	{Kind: "pr", Number: 9, Action: "mark ready"},
 	{Kind: "pr", Number: 10, Action: "spawn PR worker", Detail: "CI failed"},
+	{Kind: "pr", Number: 11, Action: "delete branch", Detail: "claude/a"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -76,6 +81,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge stacked #8 bbb",
 		"mark ready #9",
 		"spawn PR worker #10",
+		"delete branch claude/a",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -89,6 +95,7 @@ pr     #7      -     merge                       done
 pr     #8      -     merge stacked               done
 pr     #9      -     mark ready                  done
 pr     #10     -     spawn PR worker: CI failed  done
+pr     #11     -     delete branch: claude/a     done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

@@ -126,3 +126,29 @@ func mergeable(state string) string {
 	}
 	return "unknown"
 }
+
+func (c *Client) merged(ctx context.Context) ([]decide.PR, error) {
+	var q struct {
+		Repository struct {
+			PullRequests struct {
+				Nodes []struct {
+					Number      int
+					Author      actor
+					HeadRefName string
+					HeadRef     *struct{ Name string }
+				}
+			} `graphql:"pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC})"`
+		} `graphql:"repository(owner: $owner, name: $name)"`
+	}
+	vars := map[string]any{"owner": githubv4.String(c.owner), "name": githubv4.String(c.name)}
+	if err := c.gql.Query(ctx, &q, vars); err != nil {
+		return nil, err
+	}
+	var ps []decide.PR
+	for _, p := range q.Repository.PullRequests.Nodes {
+		if p.HeadRef != nil {
+			ps = append(ps, decide.PR{Number: p.Number, Author: p.Author.Login, Head: p.HeadRefName})
+		}
+	}
+	return ps, nil
+}

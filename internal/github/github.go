@@ -12,6 +12,8 @@ import (
 
 type Client struct {
 	gql     *githubv4.Client
+	http    *http.Client
+	rest    string
 	owner   string
 	name    string
 	Owner   string
@@ -35,8 +37,11 @@ func (t auth) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func New(ctx context.Context, url string, c *config.Config) (*Client, error) {
 	owner, name, _ := strings.Cut(c.Repo, "/")
+	hc := &http.Client{Transport: auth(c.Token)}
 	cl := &Client{
-		gql:     githubv4.NewEnterpriseClient(url, &http.Client{Transport: auth(c.Token)}),
+		gql:     githubv4.NewEnterpriseClient(url, hc),
+		http:    hc,
+		rest:    strings.TrimSuffix(url, "/graphql") + "/repos/" + c.Repo,
 		owner:   owner,
 		name:    name,
 		Owner:   c.Owner,

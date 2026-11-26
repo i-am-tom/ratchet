@@ -5,17 +5,16 @@ Outstanding: conflicts
 Last comment seen: 1004. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
-2. The PR's head branch is checked out in your worktree, rebased onto main. The rebase stopped on conflicts in a.go, b.go: resolve the markers, git add the files and run git rebase --continue before anything else. Push with --force-with-lease when done. Only rewrite claude/ branches, never anyone else's.
-3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green, and never push an empty commit to re-trigger CI.
-4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads the push addresses.
-5. Push once, after local validation.
-6. Exit.
+2. The PR's head branch is checked out in your worktree, rebased onto main. The rebase stopped on conflicts in a.go, b.go: resolve the markers, git add the files and run git rebase --continue before anything else. Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch.
+3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green.
+4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads your changes address.
+5. Exit.
 
 Throughout:
 - Work in your own git worktree, on your own branch.
-- Validate your change locally (the repository's build, lint and test commands) before pushing.
-- Exit once you have pushed and/or replied: don't watch the PR, wait for CI or sleep.
-- Report back in a sentence or two: what you did, and the PR URL.
+- Validate your change locally (the repository's build, lint and test commands) before exiting.
+- Exit once you're done: don't watch the PR, wait for CI or sleep.
+- End your output with a single line saying what you changed: Ratchet uses it as the commit message.
 
 To comment on an issue or PR, or to reply to a review thread, don't use gh: write .ratchet/out.json in your worktree, like
 

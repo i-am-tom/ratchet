@@ -110,6 +110,16 @@ func (c *Client) CreateSubIssue(ctx context.Context, parent int, title, body str
 	return r.Number, c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/sub_issues", parent), map[string]int64{"sub_issue_id": r.ID})
 }
 
+func (c *Client) CreatePR(ctx context.Context, head, base, title, body string) error {
+	return c.do(ctx, http.MethodPost, "/pulls", map[string]any{
+		"title": title,
+		"head":  head,
+		"base":  base,
+		"body":  body + c.footer,
+		"draft": true,
+	})
+}
+
 func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {
 	b, err := c.send(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), "application/vnd.github+json", map[string]string{"body": body + c.footer})
 	if err != nil {

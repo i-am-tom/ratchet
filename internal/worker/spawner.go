@@ -27,6 +27,7 @@ type Poster interface {
 	Reply(ctx context.Context, thread, body string, resolve bool) error
 	EditIssueBody(ctx context.Context, n int, body string) error
 	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
+	CreatePR(ctx context.Context, head, base, title, body string) error
 }
 
 type Spawner struct {
@@ -161,10 +162,18 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
 		} else {
-			s.post(dir, d.Number, prompt.Numbers, log)
+			if serr := s.ship(context.Background(), dir, path, d.Number, prompt); serr != nil {
+				fmt.Fprintf(log, "ratchet: %v\n", serr)
+				werr = serr
+			} else {
+				s.post(dir, d.Number, prompt.Numbers, log)
+			}
 		}
 		if cmd.ProcessState != nil {
 			f.Status = cmd.ProcessState.String()
+		}
+		if werr != nil {
+			f.Status = werr.Error()
 		}
 		rerr := s.worktrees.Remove(context.Background(), k)
 		if rerr != nil {
@@ -231,6 +240,52 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
 		}
 	}
+}
+
+func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompted) error {
+	if p.Spec.Branch == "" && p.Spec.Head == "" {
+		return nil
+	}
+	committed, err := s.commit(ctx, dir, logPath, p.Title)
+	if err != nil {
+		return err
+	}
+	if p.Spec.Head != "" {
+		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
+	}
+	if !committed {
+		return nil
+	}
+	if err := git(ctx, dir, "push", "-u", "origin", p.Spec.Branch); err != nil {
+		return err
+	}
+	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), fmt.Sprintf("Closes #%d", n))
+}
+
+func (s *Spawner) commit(ctx context.Context, dir, logPath, title string) (bool, error) {
+	dirty, err := gitLines(ctx, dir, "status", "--porcelain")
+	if err != nil || len(dirty) == 0 {
+		return false, err
+	}
+	if err := git(ctx, dir, "add", "-A"); err != nil {
+		return false, err
+	}
+	msg := subject(logPath, title) + "\n\nCo-Authored-By: " + filepath.Base(s.command[0]) + " <noreply@anthropic.com>"
+	return true, git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "commit", "-m", msg)
+}
+
+func subject(logPath, fallback string) string {
+	data, err := os.ReadFile(logPath)
+	if err != nil {
+		return fallback
+	}
+	lines := strings.Split(string(data), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" {
+			return l
+		}
+	}
+	return fallback
 }
 
 func (s *Spawner) cmd(ctx context.Context, dir, prompt string) *exec.Cmd {

@@ -18,6 +18,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{"join": st
 type Prompted struct {
 	Numbers []int
 	Spec    Spec
+	Title   string
 	Render  func(conflicts []string) (string, error)
 }
 
@@ -43,6 +44,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 				return Prompted{}, err
 			}
 			data.Issue = &ic
+			p.Title = ic.Title
 			for _, sub := range ic.SubIssues {
 				p.Numbers = append(p.Numbers, sub.Number)
 			}
@@ -55,6 +57,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 				return Prompted{}, err
 			}
 			data.PR = &pc
+			p.Title = pc.Title
 			for _, i := range pc.Closes {
 				p.Numbers = append(p.Numbers, i.Number)
 			}

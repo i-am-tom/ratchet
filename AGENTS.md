@@ -97,6 +97,9 @@ Validate every change locally before pushing: `go build ./...`,
 Before `gh stack init --adopt`, remove any stale local worktree holding one
 of the adopted branches (`git worktree remove`, then `git worktree prune`).
 
+Before any `gh stack` command, update the local default branch to
+`origin/<default>`.
+
 ## Conventions
 
 - Never push directly to the default branch; all changes go through PRs.

@@ -5,7 +5,7 @@ Outstanding: {{.Detail}}
 {{template "last" .}}
 
 1. Read the PR, its diff, CI status on the latest head, all review threads and the comments on the issues it closes, up to the last comment seen.
-2. Start from the remote branch. Resolve merge conflicts by rebasing onto the base branch and push with --force-with-lease; for a stacked PR, use gh stack rebase and gh stack push. Only rewrite claude/ branches, never anyone else's.
+2. Start from the remote branch. Resolve merge conflicts by rebasing onto the base branch and push with --force-with-lease; for a stacked PR, update the local default branch to origin/<default> first, then use gh stack rebase and gh stack push. Only rewrite claude/ branches, never anyone else's.
 3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green, and never push an empty commit to re-trigger CI.
 4. For each unanswered review thread: make the requested change, or reply explaining why not. Resolve threads that the push addresses.
 5. Push once, after local validation.

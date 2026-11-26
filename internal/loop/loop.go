@@ -113,7 +113,7 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 	case d.Action == "delete":
 		return a.DeleteBranch(ctx, d.Ref)
 	case d.Action == "report failed worker":
-		id, err := a.Comment(ctx, d.Number, "The last worker here exited without changing anything ("+d.Detail+"), so I won't respawn it until something here changes.")
+		id, err := a.Comment(ctx, d.Number, "The last worker here failed ("+d.Detail+"), so I won't respawn it until something here changes.")
 		if err == nil {
 			s.Reported(d.Kind, d.Number, id)
 		}

@@ -156,6 +156,35 @@ func TestCreateNewBranch(t *testing.T) {
 	}
 }
 
+func TestCreateResumesExistingBranch(t *testing.T) {
+	w, head := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "claude/issue-1-thing", "main~1")
+	if err := os.WriteFile(filepath.Join(up, "leftover.go"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, up, "git", "add", ".")
+	commit(t, up, "leftover")
+	run(t, up, "git", "push", "-q", "origin", "claude/issue-1-thing")
+
+	path, conflicts, err := w.Create(context.Background(), "issue-1", Spec{Branch: "claude/issue-1-thing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 0 {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+	if got := run(t, path, "git", "branch", "--show-current"); got != "claude/issue-1-thing" {
+		t.Errorf("branch = %s", got)
+	}
+	if got := run(t, path, "git", "log", "-1", "--format=%s"); got != "leftover" {
+		t.Errorf("subject = %q, want leftover", got)
+	}
+	if got := run(t, path, "git", "rev-parse", "HEAD~1"); got != head {
+		t.Errorf("HEAD~1 = %s, want %s (not rebased onto main)", got, head)
+	}
+}
+
 func upstreamOf(w Worktrees) string {
 	return filepath.Join(filepath.Dir(w.Checkout), "upstream")
 }

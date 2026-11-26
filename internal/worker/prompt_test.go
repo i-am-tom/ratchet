@@ -82,6 +82,7 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 func TestPromptGolden(t *testing.T) {
 	for name, d := range map[string]decide.Decision{
 		"issue":                {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
+		"issue-conflicts":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
 		"issue-new":            {Kind: "issue", Number: 8, Action: "spawn issue worker"},
 		"discussion":           {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
 		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
@@ -96,7 +97,7 @@ func TestPromptGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			var conflicts []string
-			if strings.HasPrefix(name, "pr-conflicts") || name == "rebase" {
+			if strings.Contains(name, "-conflicts") || name == "rebase" {
 				conflicts = []string{"a.go", "b.go"}
 			}
 			render := p.Render

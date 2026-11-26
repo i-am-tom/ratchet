@@ -121,7 +121,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge #14 eee",
 		"mark ready #15",
 		"merge stacked #15 fff",
-		"comment #16 The last worker here exited without changing anything (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
+		"comment #16 The last worker here failed (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
 		"reported pr #16 42",
 		"open issue CI is failing on main: test",
 	}

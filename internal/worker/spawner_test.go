@@ -311,6 +311,35 @@ func TestShipCommitsPushesAndOpensPR(t *testing.T) {
 	}
 }
 
+func TestShipResumedBranchWithoutNewChanges(t *testing.T) {
+	w, head := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "claude/issue-7-thing", "main~1")
+	if err := os.WriteFile(filepath.Join(up, "leftover.go"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, up, "git", "add", ".")
+	commit(t, up, "leftover")
+	run(t, up, "git", "push", "-q", "origin", "claude/issue-7-thing")
+
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; echo 'Resumed the thing'"}, 2, issuePrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	origin := originOf(w)
+	if got := run(t, origin, "git", "log", "-1", "--format=%s", "claude/issue-7-thing"); got != "leftover" {
+		t.Errorf("subject = %q, want leftover", got)
+	}
+	if got := run(t, origin, "git", "rev-parse", "claude/issue-7-thing~1"); got != head {
+		t.Errorf("branch~1 = %s, want %s (not rebased onto main)", got, head)
+	}
+	if want := []string{"claude/issue-7-thing -> main: Resumed the thing: Closes #7"}; !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
 func TestShipPushesNothing(t *testing.T) {
 	for name, script := range map[string]string{
 		"no changes": "cat > /dev/null; echo 'Looked around'",

@@ -47,6 +47,15 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 	path := filepath.Join(w.dir(), key)
 	switch {
 	case spec.Branch != "":
+		if git(ctx, w.Checkout, "fetch", "origin", spec.Branch) == nil {
+			if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Branch, path, "origin/"+spec.Branch); err != nil {
+				return "", nil, err
+			}
+			if err := git(ctx, path, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "rebase", "origin/"+w.Branch); err != nil {
+				return conflicted(ctx, path, err)
+			}
+			return path, nil, nil
+		}
 		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Branch, path, "origin/"+w.Branch); err != nil {
 			return "", nil, err
 		}

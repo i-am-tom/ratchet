@@ -336,10 +336,8 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	if p.Spec.Branch == "" && p.Spec.Head == "" {
 		return nil
 	}
-	if p.Spec.Head != "" {
-		if err := s.finishRebase(ctx, dir, p, log); err != nil {
-			return err
-		}
+	if err := s.finishRebase(ctx, dir, p, log); err != nil {
+		return err
 	}
 	committed, err := s.commit(ctx, dir, logPath, p.Title)
 	if err != nil {
@@ -354,13 +352,18 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 		}
 		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
 	}
-	if !committed {
+	if !committed && !s.resumed(ctx, dir) {
 		return nil
 	}
-	if err := git(ctx, dir, "push", "-u", "origin", p.Spec.Branch); err != nil {
+	if err := git(ctx, dir, "push", "--force-with-lease", "-u", "origin", p.Spec.Branch); err != nil {
 		return err
 	}
 	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), fmt.Sprintf("Closes #%d", n))
+}
+
+func (s *Spawner) resumed(ctx context.Context, dir string) bool {
+	lines, err := gitLines(ctx, dir, "rev-list", "-1", "HEAD", "--not", "origin/"+s.worktrees.Branch)
+	return err == nil && len(lines) > 0
 }
 
 func (s *Spawner) commit(ctx context.Context, dir, logPath, title string) (bool, error) {

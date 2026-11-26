@@ -44,7 +44,7 @@ func serve(t *testing.T, files ...string) (*httptest.Server, *[]string) {
 }
 
 func cfg() *config.Config {
-	return &config.Config{Repo: "acme/widgets", Owner: "owner", Trusted: []string{"owner", "friend"}, Token: "secret", Worker: config.Worker{Command: []string{"claude", "-p"}}}
+	return &config.Config{Repo: "acme/widgets", Owner: "owner", Trusted: []string{"owner", "friend"}, Token: "secret", Worker: config.Worker{Command: []string{"/usr/local/bin/claude", "-p"}}}
 }
 
 func TestNewResolvesBot(t *testing.T) {

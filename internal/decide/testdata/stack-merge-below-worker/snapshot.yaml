@@ -1,0 +1,27 @@
+# A reviewed bottom layer merges while a worker runs on a layer above it; the worker's layer and above wait
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: success
+    mergeable: no
+  - number: 3
+    author: ratchet-bot
+    base: b
+    head: c
+    ci: success
+    mergeable: yes
+running:
+  prs: [2]

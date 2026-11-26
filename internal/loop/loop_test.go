@@ -65,6 +65,8 @@ func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 var snap = decide.Snapshot{Owner: "owner", PRs: []decide.PR{
 	{Number: 7, SHA: "aaa"},
 	{Number: 8, SHA: "bbb"},
+	{Number: 14, SHA: "eee", Draft: true},
+	{Number: 15, SHA: "fff", Draft: true},
 	{Number: 12, SHA: "ddd", Reviews: []decide.Review{{ID: 99, Commit: "ccc", Author: "owner", State: "APPROVED", DiffChanged: true}}},
 }}
 
@@ -80,6 +82,8 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 11, Action: "delete branch", Detail: "claude/a"},
 	{Kind: "pr", Number: 12, Action: "request re-review"},
 	{Kind: "pr", Number: 13, Action: "retarget", Detail: "main"},
+	{Kind: "pr", Number: 14, Action: "merge"},
+	{Kind: "pr", Number: 15, Action: "merge stacked"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -99,6 +103,10 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"delete branch claude/a",
 		"request re-review #12 99 ccc..ddd",
 		"retarget #13 main",
+		"mark ready #14",
+		"merge #14 eee",
+		"mark ready #15",
+		"merge stacked #15 fff",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -115,6 +123,8 @@ pr     #10     -     spawn PR worker: CI failed  done
 pr     #11     -     delete branch: claude/a     done
 pr     #12     -     request re-review           done
 pr     #13     -     retarget: main              done
+pr     #14     -     merge                       done
+pr     #15     -     merge stacked               done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

@@ -1,0 +1,31 @@
+# An approved, green, mergeable draft is merged rather than only marked ready, alone or as the bottom of a stack
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    draft: true
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 3
+    author: ratchet-bot
+    draft: true
+    base: b
+    head: c
+    ci: success
+    mergeable: yes

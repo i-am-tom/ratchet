@@ -252,9 +252,6 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if why := s.outstanding(p); len(why) > 0 {
 		return Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", ")}
 	}
-	if p.Draft && p.CI == "success" {
-		return Decision{Action: "mark ready"}
-	}
 	if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
 		return Decision{Action: "request re-review"}
 	}
@@ -270,6 +267,9 @@ func pr(s Snapshot, r Running, p PR) Decision {
 			return Decision{Action: "merge stacked"}
 		}
 		return Decision{Action: "merge"}
+	}
+	if p.Draft && p.CI == "success" {
+		return Decision{Action: "mark ready"}
 	}
 	return skip("awaiting review")
 }

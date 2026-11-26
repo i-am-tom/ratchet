@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"strconv"
 	"syscall"
-	"time"
 
 	"github.com/i-am-tom/ratchet/internal/config"
 	"github.com/i-am-tom/ratchet/internal/decide"
@@ -22,11 +21,13 @@ import (
 	"github.com/i-am-tom/ratchet/internal/worker"
 )
 
-const grace = 5 * time.Minute
-
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 	os.Exit(run(ctx, os.Args[1:], "https://api.github.com/graphql", os.Stdout, os.Stderr))
 }
 
@@ -53,13 +54,13 @@ func once(ctx context.Context, args []string, api string, stdout, stderr io.Writ
 	if err == nil && *dry {
 		err = loop.DryRun(ctx, gh, decide.Running{}, stdout)
 	} else if err == nil {
-		s := spawner(cfg, gh)
+		s := spawner(cfg, gh, stderr)
 		if err = s.GC(ctx); err == nil {
 			err = s.Check(ctx)
 		}
 		if err == nil {
 			_, err = loop.Iterate(ctx, gh, s, stdout)
-			wait(ctx, s, s.Exited)
+			drain(s, s.Exited, stderr)
 		}
 	}
 	if err != nil {
@@ -82,7 +83,7 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
 	}
-	s := spawner(cfg, gh)
+	s := spawner(cfg, gh, stderr)
 	if err := errors.Join(s.GC(ctx), s.Check(ctx)); err != nil {
 		fmt.Fprintln(stderr, "ratchet:", err)
 		return 1
@@ -112,9 +113,7 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 	loop.Run(ctx, func(ctx context.Context) (bool, error) {
 		return loop.Iterate(ctx, gh, s, stdout)
 	}, events, *untilIdle, stderr)
-	ctx, cancel := context.WithTimeout(context.Background(), grace)
-	defer cancel()
-	wait(ctx, s, events)
+	drain(s, events, stderr)
 	return 0
 }
 
@@ -136,21 +135,23 @@ func setup(ctx context.Context, path, api string) (*config.Config, *github.Clien
 	return cfg, gh, err
 }
 
-func spawner(cfg *config.Config, gh *github.Client) *worker.Spawner {
+func spawner(cfg *config.Config, gh *github.Client, stderr io.Writer) *worker.Spawner {
 	w := worker.Worktrees{Checkout: cfg.Checkout, Branch: "main", Token: cfg.Token}
-	return worker.New(w, cfg.Worker.Command, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh), gh)
+	s := worker.New(w, cfg.Worker.Command, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh), gh)
+	s.Stderr = stderr
+	return s
 }
 
 func busy(r decide.Running) bool {
 	return len(r.Issues)+len(r.PRs)+len(r.Stacks) > 0
 }
 
-func wait(ctx context.Context, s *worker.Spawner, exited <-chan struct{}) {
+func drain(s *worker.Spawner, exited <-chan struct{}, stderr io.Writer) {
+	if !busy(s.Running()) {
+		return
+	}
+	fmt.Fprintln(stderr, "ratchet: waiting for running workers; signal again to exit immediately")
 	for busy(s.Running()) {
-		select {
-		case <-exited:
-		case <-ctx.Done():
-			return
-		}
+		<-exited
 	}
 }

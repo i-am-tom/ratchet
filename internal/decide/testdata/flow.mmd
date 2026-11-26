@@ -142,29 +142,36 @@ flowchart TD
     pr17 -->|no| pr15
     pr18["v := s.LatestReview(p)"]
     pr18 --> pr17
-    pr19("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}")
-    pr20{"len(why) #gt; 0"}
-    pr20 -->|yes| pr19
-    pr20 -->|no| pr18
-    pr21["why := s.outstanding(p)"]
-    pr21 --> pr20
-    pr22("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
-    pr23{"s.mergedBase(p) != #quot;#quot;"}
+    pr19("d")
+    pr20["for k, n := s.above(p), 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Covers = append(d.Covers, s.PRs[k].Number) }"]
+    pr20 --> pr19
+    pr21{"p.Mergeable == #quot;no#quot;"}
+    pr21 -->|yes| pr20
+    pr21 -->|no| pr19
+    pr22["d := Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
+    pr22 --> pr21
+    pr23{"len(why) #gt; 0"}
     pr23 -->|yes| pr22
-    pr23 -->|no| pr21
-    pr24("skip(#quot;worker running#quot;)")
-    pr25{"slices.Contains(r.PRs, p.Number)"}
-    pr25 -->|yes| pr24
-    pr25 -->|no| pr23
-    pr26("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
-    pr27{"n != 0"}
-    pr27 -->|yes| pr26
-    pr27 -->|no| pr25
-    pr28("skip(#quot;untrusted author#quot;)")
-    pr29{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
-    pr29 -->|yes| pr28
-    pr29 -->|no| pr27
-    pr30["n := s.stackOf(r, p.Number)"]
-    pr30 --> pr29
-    pr_start --> pr30
+    pr23 -->|no| pr18
+    pr24["why := s.outstanding(p)"]
+    pr24 --> pr23
+    pr25("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
+    pr26{"s.mergedBase(p) != #quot;#quot;"}
+    pr26 -->|yes| pr25
+    pr26 -->|no| pr24
+    pr27("skip(#quot;worker running#quot;)")
+    pr28{"slices.Contains(r.PRs, p.Number)"}
+    pr28 -->|yes| pr27
+    pr28 -->|no| pr26
+    pr29("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
+    pr30{"n != 0"}
+    pr30 -->|yes| pr29
+    pr30 -->|no| pr28
+    pr31("skip(#quot;untrusted author#quot;)")
+    pr32{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr32 -->|yes| pr31
+    pr32 -->|no| pr30
+    pr33["n := s.stackOf(r, p.Number)"]
+    pr33 --> pr32
+    pr_start --> pr33
   end

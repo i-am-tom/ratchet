@@ -1,0 +1,13 @@
+You are resolving conflicts in a stack rebase in {{.Repo}}.
+
+PR: #{{.Number}}
+Layers above: {{refs .Covers}}
+
+1. PR #{{.Number}}'s branch is rebased; Ratchet is now rebasing the stacked layers above it. The rebase of {{.Branch}} stopped on conflicts in {{join .Conflicts ", "}}.
+2. Edit those files to remove the conflict markers, keeping both sides' intent; Ratchet continues the rebase when you exit. PR #{{.Number}}'s context is included below to explain one side of the conflicts.
+3. Don't commit or push, don't write .ratchet/out.json, and make no other changes: Ratchet pushes every layer together once the whole stack rebases cleanly.
+4. Exit.
+
+{{template "agents"}}
+
+{{template "context" .}}

@@ -159,7 +159,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
 		} else {
-			if serr := s.ship(context.Background(), dir, path, d.Number, prompt); serr != nil {
+			if serr := s.ship(context.Background(), dir, path, d.Number, prompt, log); serr != nil {
 				fmt.Fprintf(log, "ratchet: %v\n", serr)
 				werr = serr
 			} else {
@@ -332,12 +332,12 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 	}
 }
 
-func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompted) error {
+func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompted, log *os.File) error {
 	if p.Spec.Branch == "" && p.Spec.Head == "" {
 		return nil
 	}
 	if p.Spec.Head != "" {
-		if err := finishRebase(ctx, dir); err != nil {
+		if err := s.finishRebase(ctx, dir, p, log); err != nil {
 			return err
 		}
 	}
@@ -347,6 +347,9 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	}
 	if p.Spec.Head != "" {
 		if p.Spec.Stacked {
+			if err := s.rebaseStack(ctx, dir, p, log); err != nil {
+				return err
+			}
 			return s.worktrees.gh(ctx, dir, "stack", "push")
 		}
 		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
@@ -372,12 +375,68 @@ func (s *Spawner) commit(ctx context.Context, dir, logPath, title string) (bool,
 	return true, git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "commit", "-m", msg)
 }
 
-func finishRebase(ctx context.Context, dir string) error {
+func (s *Spawner) rebaseStack(ctx context.Context, dir string, p Prompted, log *os.File) error {
+	for {
+		err := s.worktrees.gh(ctx, dir, "stack", "rebase")
+		if err == nil {
+			return nil
+		}
+		conflicts, cerr := gitLines(ctx, dir, "diff", "--name-only", "--diff-filter=U")
+		if cerr != nil || len(conflicts) == 0 {
+			return errors.Join(err, cerr)
+		}
+		if err := s.resolve(ctx, dir, p, log, conflicts); err != nil {
+			return err
+		}
+		if err := s.finishRebase(ctx, dir, p, log); err != nil {
+			return err
+		}
+	}
+}
+
+func (s *Spawner) resolve(ctx context.Context, dir string, p Prompted, log *os.File, conflicts []string) error {
+	if p.Rebase == nil {
+		return fmt.Errorf("conflicts in %s with no rebase prompt", strings.Join(conflicts, ", "))
+	}
+	text, err := p.Rebase(rebaseHead(ctx, dir), conflicts)
+	if err != nil {
+		return err
+	}
+	cmd := s.cmd(ctx, dir, text)
+	cmd.Stdout, cmd.Stderr = log, log
+	return cmd.Run()
+}
+
+func rebaseHead(ctx context.Context, dir string) string {
+	paths, err := gitLines(ctx, dir, "rev-parse", "--git-path", "rebase-merge")
+	if err != nil || len(paths) == 0 {
+		return ""
+	}
+	path := paths[0]
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	data, err := os.ReadFile(filepath.Join(path, "head-name"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.TrimSpace(string(data)), "refs/heads/")
+}
+
+func (s *Spawner) finishRebase(ctx context.Context, dir string, p Prompted, log *os.File) error {
 	for rebasing(ctx, dir) {
 		if err := git(ctx, dir, "add", "-A"); err != nil {
 			return err
 		}
-		if err := git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "-c", "core.editor=true", "rebase", "--continue"); err != nil {
+		err := git(ctx, dir, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "-c", "core.editor=true", "rebase", "--continue")
+		if err == nil {
+			continue
+		}
+		conflicts, cerr := gitLines(ctx, dir, "diff", "--name-only", "--diff-filter=U")
+		if cerr != nil || len(conflicts) == 0 || p.Rebase == nil {
+			return errors.Join(err, cerr)
+		}
+		if err := s.resolve(ctx, dir, p, log, conflicts); err != nil {
 			return err
 		}
 	}

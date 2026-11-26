@@ -15,6 +15,7 @@ import (
 type pr struct {
 	Number      int
 	Author      actor
+	CreatedAt   githubv4.DateTime
 	IsDraft     bool
 	BaseRefName string
 	HeadRefName string
@@ -120,6 +121,7 @@ func toPR(p pr) (decide.PR, error) {
 	d := decide.PR{
 		Number:    p.Number,
 		Author:    p.Author.Login,
+		CreatedAt: p.CreatedAt.Time,
 		Draft:     p.IsDraft,
 		Base:      p.BaseRefName,
 		Head:      p.HeadRefName,

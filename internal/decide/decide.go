@@ -46,6 +46,7 @@ type SubIssue struct {
 type PR struct {
 	Number    int       `yaml:"number"`
 	Author    string    `yaml:"author"`
+	CreatedAt time.Time `yaml:"created"`
 	Draft     bool      `yaml:"draft"`
 	Base      string    `yaml:"base"`
 	Head      string    `yaml:"head"`
@@ -441,11 +442,14 @@ func (s Snapshot) outstanding(p PR) []string {
 			convos = append(convos, t.Comments)
 		}
 	}
-	for _, i := range p.Closes {
-		convos = append(convos, i.Comments)
-	}
 	for _, cs := range convos {
 		if c := s.last(cs); s.trusted(c.Author) && c.Author != s.Bot {
+			return append(why, "new comment")
+		}
+	}
+	for _, i := range p.Closes {
+		// A comment that predates the PR was handled by the issue worker that opened it.
+		if c := s.last(i.Comments); s.trusted(c.Author) && c.Author != s.Bot && c.At.After(p.CreatedAt) {
 			return append(why, "new comment")
 		}
 	}

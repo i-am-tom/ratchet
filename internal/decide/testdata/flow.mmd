@@ -67,7 +67,7 @@ flowchart TD
   end
   subgraph parent
     parent_start([parent])
-    parent0("Decision{Action: #quot;spawn stack worker#quot;, Detail: strings.Join(todo, #quot;, #quot;)}")
+    parent0("Decision{Action: #quot;spawn stack worker#quot;, Detail: strings.Join(todo, #quot;, #quot;), Adopt: adopt}")
     parent1("s.discuss(r, i, skip(#quot;sub-issues awaiting sign-off#quot;))")
     parent2{"len(todo) == 0"}
     parent2 -->|yes| parent1
@@ -99,7 +99,7 @@ flowchart TD
     parent15{"slices.Contains(r.Issues, i.Number)"}
     parent15 -->|yes| parent14
     parent15 -->|no| parent13
-    parent16["var all, open, todo, unsigned, busy []string"]
+    parent16["var all, open, todo, unsigned, busy, adopt []string"]
     parent16 --> parent15
     parent_start --> parent16
   end
@@ -138,7 +138,7 @@ flowchart TD
     pr15 -->|no| pr13
     pr16["v := s.LatestReview(p)"]
     pr16 --> pr15
-    pr17("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;)}")
+    pr17("Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}")
     pr18{"len(why) #gt; 0"}
     pr18 -->|yes| pr17
     pr18 -->|no| pr16

@@ -120,6 +120,29 @@ func (c *Client) CreatePR(ctx context.Context, head, base, title, body string) e
 	})
 }
 
+func (c *Client) EnsureBodyCloses(ctx context.Context, head string, n int) error {
+	b, err := c.send(ctx, http.MethodGet, "/pulls?head="+c.owner+":"+head, "application/vnd.github+json", nil)
+	if err != nil {
+		return err
+	}
+	var prs []struct {
+		Number int
+		Body   string
+	}
+	if err := json.Unmarshal(b, &prs); err != nil {
+		return err
+	}
+	if len(prs) == 0 {
+		return fmt.Errorf("no open PR with head %s", head)
+	}
+	closes := fmt.Sprintf("Closes #%d", n)
+	if strings.Contains(prs[0].Body, closes) {
+		return nil
+	}
+	body := strings.TrimSpace(prs[0].Body + "\n\n" + closes)
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", prs[0].Number), map[string]string{"body": body})
+}
+
 func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {
 	b, err := c.send(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), "application/vnd.github+json", map[string]string{"body": body + c.footer})
 	if err != nil {

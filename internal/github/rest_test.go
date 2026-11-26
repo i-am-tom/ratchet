@@ -121,6 +121,23 @@ func TestCreatePR(t *testing.T) {
 	})
 }
 
+func TestEnsureBodyCloses(t *testing.T) {
+	bodies := act(t, func(c *Client) error {
+		return c.EnsureBodyCloses(context.Background(), "claude/issue-51-first", 51)
+	}, "pulls_head.json", "mutation.json")
+	expect(t, bodies,
+		[]string{`GET /repos/acme/widgets/pulls?head=acme:claude/issue-51-first `},
+		[]string{`PATCH /repos/acme/widgets/pulls/146 `, `{"body":"A body.\n\nCloses #51"}`},
+	)
+}
+
+func TestEnsureBodyClosesAlreadyThere(t *testing.T) {
+	bodies := act(t, func(c *Client) error {
+		return c.EnsureBodyCloses(context.Background(), "claude/issue-51-first", 51)
+	}, "pulls_head_closes.json")
+	expect(t, bodies, []string{`GET /repos/acme/widgets/pulls?head=acme:claude/issue-51-first `})
+}
+
 func TestEditIssueBody(t *testing.T) {
 	bodies := act(t, func(c *Client) error { return c.EditIssueBody(context.Background(), 7, "New body.") }, "mutation.json")
 	expect(t, bodies, []string{`PATCH /repos/acme/widgets/issues/7 `, `{"body":"New body."}`})

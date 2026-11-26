@@ -4,6 +4,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -28,6 +29,36 @@ func load(t *testing.T, dir string) golden {
 		t.Fatal(err)
 	}
 	return c
+}
+
+func TestStackWorkerAdoptsSubIssueBranches(t *testing.T) {
+	s := Snapshot{
+		Owner: "owner",
+		Issues: []Issue{
+			{Number: 1, Author: "owner", SubIssues: []SubIssue{{Number: 2, State: "open"}, {Number: 3, State: "open"}}},
+			{Number: 2, Author: "owner", PRs: []int{10}},
+			{Number: 3, Author: "owner"},
+		},
+		PRs: []PR{{Number: 10, Author: "owner", Head: "claude/issue-2-first", Base: "main"}},
+	}
+	d := Decide(s, Running{})[0]
+	if d.Action != "spawn stack worker" || d.Detail != "#3" || !reflect.DeepEqual(d.Adopt, []string{"claude/issue-2-first"}) {
+		t.Errorf("decision = %+v", d)
+	}
+}
+
+func TestPRWorkerStacked(t *testing.T) {
+	solo := Snapshot{Owner: "owner", PRs: []PR{{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"}}}
+	if d := Decide(solo, Running{})[0]; d.Action != "spawn PR worker" || d.Stacked {
+		t.Errorf("solo decision = %+v", d)
+	}
+	stacked := Snapshot{Owner: "owner", PRs: []PR{
+		{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"},
+		{Number: 11, Author: "owner", Head: "b", Base: "a", CI: "failure"},
+	}}
+	if d := Decide(stacked, Running{})[0]; d.Action != "spawn PR worker" || !d.Stacked {
+		t.Errorf("stacked decision = %+v", d)
+	}
 }
 
 func TestGolden(t *testing.T) {

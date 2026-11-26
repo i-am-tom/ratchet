@@ -28,6 +28,7 @@ type Poster interface {
 	EditIssueBody(ctx context.Context, n int, body string) error
 	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
 	CreatePR(ctx context.Context, head, base, title, body string) error
+	EnsureBodyCloses(ctx context.Context, head string, n int) error
 }
 
 type Spawner struct {
@@ -131,6 +132,9 @@ func (s *Spawner) Spawn(ctx context.Context, d decide.Decision) error {
 }
 
 func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt Prompted) error {
+	if len(prompt.Layers) > 0 {
+		return s.startStack(ctx, k, d, prompt)
+	}
 	dir, conflicts, err := s.worktrees.Create(ctx, k, prompt.Spec)
 	if err != nil {
 		return err
@@ -139,12 +143,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	if err != nil {
 		return err
 	}
-	logs := filepath.Join(s.worktrees.Checkout, ".ratchet", "logs")
-	if err := os.MkdirAll(logs, 0o755); err != nil {
-		return err
-	}
-	path := filepath.Join(logs, k+"-"+s.Now().UTC().Format("20060102T150405Z")+".log")
-	log, err := os.Create(path)
+	log, path, err := s.logFile(k)
 	if err != nil {
 		return err
 	}
@@ -175,20 +174,113 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 		if werr != nil {
 			f.Status = werr.Error()
 		}
-		rerr := s.worktrees.Remove(context.Background(), k)
-		if rerr != nil {
-			fmt.Fprintf(log, "ratchet: %v\n", rerr)
-		}
-		log.Close()
-		if werr == nil && rerr == nil && os.Remove(path) == nil {
-			fmt.Fprintf(s.Stderr, "ratchet: %s %s\n", k, cmd.ProcessState)
-			f.Log = ""
-		} else {
-			fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, cmd.ProcessState, path)
-		}
-		s.finish(k, &f)
+		s.conclude(k, path, fmt.Sprint(cmd.ProcessState), werr == nil, f, log)
 	}()
 	return nil
+}
+
+func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p Prompted) error {
+	dir, _, err := s.worktrees.Create(ctx, k, Spec{})
+	if err != nil {
+		return err
+	}
+	log, path, err := s.logFile(k)
+	if err != nil {
+		return err
+	}
+	go func() {
+		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: path, Status: "exit status 0"}
+		werr := s.stack(context.Background(), dir, path, p, log)
+		if werr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", werr)
+			f.Status = werr.Error()
+		}
+		s.conclude(k, path, f.Status, werr == nil, f, log)
+	}()
+	return nil
+}
+
+func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, log *os.File) error {
+	if len(p.Adopt) > 0 {
+		if err := s.worktrees.gh(ctx, dir, append([]string{"stack", "init", "--adopt"}, p.Adopt...)...); err != nil {
+			return err
+		}
+		if err := git(ctx, dir, "checkout", p.Adopt[len(p.Adopt)-1]); err != nil {
+			return err
+		}
+	} else if err := s.worktrees.gh(ctx, dir, "stack", "init", p.Layers[0].Branch); err != nil {
+		return err
+	}
+	done, err := s.layers(ctx, dir, logPath, p, log)
+	if done == 0 {
+		return err
+	}
+	if serr := s.worktrees.gh(ctx, dir, "stack", "submit", "--draft", "--auto"); serr != nil {
+		return errors.Join(err, serr)
+	}
+	for _, l := range p.Layers[:done] {
+		if cerr := s.poster.EnsureBodyCloses(ctx, l.Branch, l.Number); cerr != nil {
+			fmt.Fprintf(log, "ratchet: %v\n", cerr)
+		}
+	}
+	return err
+}
+
+func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, log *os.File) (int, error) {
+	for i, l := range p.Layers {
+		text, err := l.Render()
+		if err != nil {
+			return i, err
+		}
+		cmd := s.cmd(ctx, dir, text)
+		cmd.Stdout, cmd.Stderr = log, log
+		if err := cmd.Run(); err != nil {
+			return i, fmt.Errorf("layer #%d: %w", l.Number, err)
+		}
+		dirty, err := gitLines(ctx, dir, "status", "--porcelain")
+		if err != nil {
+			return i, err
+		}
+		if len(dirty) == 0 {
+			return i, fmt.Errorf("layer #%d: no changes", l.Number)
+		}
+		if i > 0 || len(p.Adopt) > 0 {
+			if err := s.worktrees.gh(ctx, dir, "stack", "add", l.Branch); err != nil {
+				return i, err
+			}
+		}
+		if _, err := s.commit(ctx, dir, logPath, l.Title); err != nil {
+			return i, err
+		}
+		s.post(dir, l.Number, p.Numbers, log)
+		os.Remove(filepath.Join(dir, ".ratchet", "out.json"))
+	}
+	return len(p.Layers), nil
+}
+
+func (s *Spawner) logFile(k string) (*os.File, string, error) {
+	logs := filepath.Join(s.worktrees.Checkout, ".ratchet", "logs")
+	if err := os.MkdirAll(logs, 0o755); err != nil {
+		return nil, "", err
+	}
+	path := filepath.Join(logs, k+"-"+s.Now().UTC().Format("20060102T150405Z")+".log")
+	log, err := os.Create(path)
+	return log, path, err
+}
+
+func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log *os.File) {
+	rerr := s.worktrees.Remove(context.Background(), k)
+	if rerr != nil {
+		fmt.Fprintf(log, "ratchet: %v\n", rerr)
+	}
+	log.Close()
+	if ok && rerr == nil && os.Remove(path) == nil {
+		fmt.Fprintf(s.Stderr, "ratchet: %s %s\n", k, status)
+		f.Log = ""
+	} else {
+		fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, status, path)
+	}
+	s.finish(k, &f)
 }
 
 func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
@@ -251,6 +343,9 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 		return err
 	}
 	if p.Spec.Head != "" {
+		if p.Spec.Stacked {
+			return s.worktrees.gh(ctx, dir, "stack", "push")
+		}
 		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
 	}
 	if !committed {

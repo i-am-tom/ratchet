@@ -34,6 +34,7 @@ type poster struct {
 	edits    []string
 	subs     []string
 	prs      []string
+	closes   []string
 }
 
 func (p *poster) Comment(_ context.Context, n int, body string) (int64, error) {
@@ -75,6 +76,19 @@ func (p *poster) opened() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.prs
+}
+
+func (p *poster) EnsureBodyCloses(_ context.Context, head string, n int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.closes = append(p.closes, fmt.Sprintf("%s closes #%d", head, n))
+	return nil
+}
+
+func (p *poster) closed() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.closes
 }
 
 func (p *poster) posted() ([]string, []string) {
@@ -364,6 +378,143 @@ func TestShipCommitFallsBackToTitle(t *testing.T) {
 	wait(t, s)
 	if got := run(t, originOf(w), "git", "log", "-1", "--format=%s", "claude/issue-7-thing"); got != "Do the thing" {
 		t.Errorf("subject = %q", got)
+	}
+}
+
+func fakeGH(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	logp := filepath.Join(dir, "gh.log")
+	script := "#!/bin/sh\necho \"$@\" >> " + logp + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return logp
+}
+
+func ghCalls(t *testing.T, logp string) []string {
+	t.Helper()
+	data, err := os.ReadFile(logp)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+func stackPrompt(adopt []string) func(context.Context, decide.Decision) (Prompted, error) {
+	return func(_ context.Context, d decide.Decision) (Prompted, error) {
+		p := Prompted{Numbers: []int{d.Number, 51, 52}, Adopt: adopt}
+		for _, l := range []Layer{
+			{Number: 51, Title: "First step", Branch: "claude/issue-51-first-step"},
+			{Number: 52, Title: "Second step", Branch: "claude/issue-52-second-step"},
+		} {
+			l.Render = func() (string, error) { return fmt.Sprintf("layer #%d", l.Number), nil }
+			p.Layers = append(p.Layers, l)
+		}
+		return p, nil
+	}
+}
+
+func TestStackRunsLayersAndSubmits(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, "", 2, stackPrompt(nil), p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{
+		"stack init claude/issue-51-first-step",
+		"stack add claude/issue-52-second-step",
+		"stack submit --draft --auto",
+	}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	if want := []string{"claude/issue-51-first-step closes #51", "claude/issue-52-second-step closes #52"}; !reflect.DeepEqual(p.closed(), want) {
+		t.Errorf("closes = %v, want %v", p.closed(), want)
+	}
+	if got := s.Running().Failed[0].Status; got != "exit status 0" {
+		t.Errorf("status = %q", got)
+	}
+}
+
+func TestStackAdoptsExistingBranches(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	run(t, w.Checkout, "git", "branch", "claude/issue-49-base", "origin/main")
+	run(t, w.Checkout, "git", "branch", "claude/issue-50-next", "origin/main")
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat >> prompts.txt; echo 'Implement the layer'"}, "", 2, stackPrompt([]string{"claude/issue-49-base", "claude/issue-50-next"}), p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{
+		"stack init --adopt claude/issue-49-base claude/issue-50-next",
+		"stack add claude/issue-51-first-step",
+		"stack add claude/issue-52-second-step",
+		"stack submit --draft --auto",
+	}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+}
+
+func TestStackStopsAfterFailedLayer(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	p := &poster{}
+	script := "cat > /dev/null; if [ -e once ]; then exit 1; fi; touch once; echo 'Implement the layer'"
+	s := New(w, []string{"sh", "-c", script}, "", 2, stackPrompt(nil), p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 50, Action: "spawn stack worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{
+		"stack init claude/issue-51-first-step",
+		"stack submit --draft --auto",
+	}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	if want := []string{"claude/issue-51-first-step closes #51"}; !reflect.DeepEqual(p.closed(), want) {
+		t.Errorf("closes = %v, want %v", p.closed(), want)
+	}
+	if got := s.Running().Failed[0].Status; !strings.Contains(got, "layer #52") {
+		t.Errorf("status = %q", got)
+	}
+}
+
+func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number},
+			Spec:    Spec{Head: "feat", Base: "main", Stacked: true},
+			Title:   "Fix the thing",
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Fix it'"}, "", 2, prPrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"stack checkout feat", "stack rebase", "stack push"}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
 	}
 }
 

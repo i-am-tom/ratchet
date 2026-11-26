@@ -15,6 +15,7 @@ import (
 type Worktrees struct {
 	Checkout string
 	Branch   string
+	Token    string
 }
 
 func (w Worktrees) dir() string {
@@ -22,9 +23,10 @@ func (w Worktrees) dir() string {
 }
 
 type Spec struct {
-	Branch string
-	Head   string
-	Base   string
+	Branch  string
+	Head    string
+	Base    string
+	Stacked bool
 }
 
 func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, []string, error) {
@@ -52,12 +54,17 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Head, path, "origin/"+spec.Head); err != nil {
 			return "", nil, err
 		}
-		if err := git(ctx, path, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "rebase", "origin/"+spec.Base); err != nil {
-			conflicts, cerr := gitLines(ctx, path, "diff", "--name-only", "--diff-filter=U")
-			if cerr != nil || len(conflicts) == 0 {
-				return "", nil, errors.Join(err, cerr)
+		if spec.Stacked {
+			if err := w.gh(ctx, path, "stack", "checkout", spec.Head); err != nil {
+				return "", nil, err
 			}
-			return path, conflicts, nil
+			if err := w.gh(ctx, path, "stack", "rebase"); err != nil {
+				return conflicted(ctx, path, err)
+			}
+			return path, nil, nil
+		}
+		if err := git(ctx, path, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "rebase", "origin/"+spec.Base); err != nil {
+			return conflicted(ctx, path, err)
 		}
 	default:
 		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
@@ -115,6 +122,24 @@ func (w Worktrees) exclude(ctx context.Context) error {
 		return err
 	}
 	return os.WriteFile(path, append(data, ".ratchet/\n"...), 0o644)
+}
+
+func conflicted(ctx context.Context, path string, err error) (string, []string, error) {
+	conflicts, cerr := gitLines(ctx, path, "diff", "--name-only", "--diff-filter=U")
+	if cerr != nil || len(conflicts) == 0 {
+		return "", nil, errors.Join(err, cerr)
+	}
+	return path, conflicts, nil
+}
+
+func (w Worktrees) gh(ctx context.Context, dir string, args ...string) error {
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GH_TOKEN="+w.Token)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("gh %v: %w: %s", args, err, out)
+	}
+	return nil
 }
 
 func git(ctx context.Context, dir string, args ...string) error {

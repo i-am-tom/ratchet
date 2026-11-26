@@ -35,6 +35,15 @@ func Iterate(ctx context.Context, a Adapter, s Spawner, w io.Writer) error {
 	return perform(ctx, a, s, snap, ds, w)
 }
 
+func DryRun(ctx context.Context, a Adapter, r decide.Running, w io.Writer) error {
+	snap, err := a.Snapshot(ctx)
+	if err != nil {
+		return fmt.Errorf("snapshot: %w", err)
+	}
+	report(w, decide.Decide(snap, r), nil)
+	return nil
+}
+
 func perform(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, ds []decide.Decision, w io.Writer) error {
 	results := make([]string, len(ds))
 	var errs []error

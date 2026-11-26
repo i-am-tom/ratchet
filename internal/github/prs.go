@@ -48,7 +48,7 @@ func (c *Client) prs(ctx context.Context) ([]decide.PR, error) {
 			PullRequests struct {
 				PageInfo pageInfo
 				Nodes    []pr
-			} `graphql:"pullRequests(states: OPEN, first: 10, after: $cursor)"`
+			} `graphql:"pullRequests(states: OPEN, first: 3, after: $cursor)"`
 		} `graphql:"repository(owner: $owner, name: $name)"`
 	}
 	vars := map[string]any{

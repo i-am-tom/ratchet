@@ -4,7 +4,7 @@ Issue: #9
 Last comment seen: 1002. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The issue and its comments, up to the last comment seen, are included below.
-2. Reply to the owner's comments by writing comments on #9 to .ratchet/out.json, and edit the issue body to match what was agreed. Open no PR.
+2. Reply to the owner's comments by writing comments on #9 to .ratchet/out.json. To update the issue body to match what was agreed, set the issue_body field of .ratchet/out.json; Ratchet replaces the body of #9 with it. Open no PR.
 3. Exit.
 
 Throughout:

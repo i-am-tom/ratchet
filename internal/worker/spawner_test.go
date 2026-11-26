@@ -27,6 +27,8 @@ type poster struct {
 	mu       sync.Mutex
 	comments []string
 	replies  []string
+	edits    []string
+	subs     []string
 }
 
 func (p *poster) Comment(_ context.Context, n int, body string) (int64, error) {
@@ -43,10 +45,30 @@ func (p *poster) Reply(_ context.Context, thread, body string, resolve bool) err
 	return nil
 }
 
+func (p *poster) EditIssueBody(_ context.Context, n int, body string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.edits = append(p.edits, fmt.Sprintf("#%d: %s", n, body))
+	return nil
+}
+
+func (p *poster) CreateSubIssue(_ context.Context, parent int, title, body string) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.subs = append(p.subs, fmt.Sprintf("#%d: %s: %s", parent, title, body))
+	return 51 + len(p.subs), nil
+}
+
 func (p *poster) posted() ([]string, []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.comments, p.replies
+}
+
+func (p *poster) applied() ([]string, []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.edits, p.subs
 }
 
 func wait(t *testing.T, s *Spawner) {
@@ -175,6 +197,28 @@ func TestSpawnPostsOutput(t *testing.T) {
 	cs, rs := p.posted()
 	if !reflect.DeepEqual(cs, []string{"#7: hi"}) || !reflect.DeepEqual(rs, []string{"RT_1: done resolve=true"}) {
 		t.Errorf("comments = %v, replies = %v", cs, rs)
+	}
+}
+
+func TestSpawnAppliesIssueEdits(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"issue_body":"Updated.","sub_issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}],"comments":[{"number":7,"body":"Decomposed."}]}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, "", 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	edits, subs := p.applied()
+	if !reflect.DeepEqual(edits, []string{"#7: Updated."}) {
+		t.Errorf("edits = %v", edits)
+	}
+	if !reflect.DeepEqual(subs, []string{"#7: One: A", "#7: Two: B"}) {
+		t.Errorf("subs = %v", subs)
+	}
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: Decomposed.\n\nCreated sub-issues: #52, #53"}) {
+		t.Errorf("comments = %v", cs)
 	}
 }
 

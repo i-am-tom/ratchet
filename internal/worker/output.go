@@ -9,8 +9,15 @@ import (
 )
 
 type Output struct {
-	Comments []OutputComment `json:"comments"`
-	Replies  []OutputReply   `json:"replies"`
+	Comments  []OutputComment  `json:"comments"`
+	Replies   []OutputReply    `json:"replies"`
+	IssueBody string           `json:"issue_body"`
+	SubIssues []OutputSubIssue `json:"sub_issues"`
+}
+
+type OutputSubIssue struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
 }
 
 type OutputComment struct {
@@ -48,6 +55,11 @@ func ParseOutput(data []byte, given []int) (Output, error) {
 		}
 		if r.Body == "" {
 			return Output{}, fmt.Errorf("reply to %s: empty body", r.Thread)
+		}
+	}
+	for _, sub := range o.SubIssues {
+		if sub.Title == "" {
+			return Output{}, errors.New("sub-issue: empty title")
 		}
 	}
 	return o, nil

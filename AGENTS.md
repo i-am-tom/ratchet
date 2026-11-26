@@ -145,11 +145,14 @@ layer:
 2. `gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge-async -f sha=<head>
    -f merge_method=merge -f merge_action=direct_merge`, then poll
    `pulls/<N>/merge-async/<uuid>` until `status` is `merged`.
-3. Check that the next layer now targets the default branch (GitHub
-   retargets it; stacked PRs can't be retargeted by hand), then delete the
-   merged branch with `gh api -X DELETE
-   repos/<owner>/<repo>/git/refs/heads/<branch>`. Retargeting re-runs the
-   next layer's CI; wait for it to pass before merging that layer.
+3. Check that the next layer now targets the default branch. GitHub
+   retargets native stacks (which can't be retargeted by hand); if the next
+   layer still targets the merged branch, retarget it with `gh api -X PATCH
+   repos/<owner>/<repo>/pulls/<N> -f base=<default>`. Then delete the merged
+   branch with `gh api -X DELETE
+   repos/<owner>/<repo>/git/refs/heads/<branch>`; never delete a branch an
+   open PR targets. Retargeting re-runs the next layer's CI; wait for it to
+   pass before merging that layer.
 4. Check the linked issue as above.
 
 ### 3. Sleep, with backoff
@@ -232,7 +235,8 @@ at once and the owner can review the whole stack in one sitting.
 1. Read the parent, its comments and every open sub-issue.
 2. Start the stack on the default branch: `gh stack init`, or `gh stack init
    --adopt <branches>` to take over sub-issues that already have PR branches,
-   bottom first.
+   bottom first. Before adopting, remove any stale local worktree holding
+   one of those branches (`git worktree remove`, then `git worktree prune`).
 3. For each remaining sub-issue, in dependency order: `gh stack add
    claude/issue-<N>-<short-slug>`, implement it with tests, commit, and
    validate. Each layer is one sub-issue and must be reviewable on its own.

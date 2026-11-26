@@ -92,3 +92,23 @@ func TestSpawnCapsParallelism(t *testing.T) {
 		wait(t, s)
 	}
 }
+
+func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
+	w, _ := setup(t)
+	release := filepath.Join(t.TempDir(), "release")
+	s := New(w, []string{"sh", "-c", `while [ ! -e "$0" ]; do sleep 0.01; done`, release}, 2, Prompt("o/r"))
+	ctx := context.Background()
+	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn discussion worker"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Issues: []int{9}}) {
+		t.Errorf("running = %+v", got)
+	}
+	if err := s.Spawn(ctx, decide.Decision{Kind: "issue", Number: 9, Action: "spawn issue worker"}); err == nil {
+		t.Error("issue worker spawned while discussion worker running")
+	}
+	if err := os.WriteFile(release, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+}

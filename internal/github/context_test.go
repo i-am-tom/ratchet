@@ -46,7 +46,7 @@ func TestIssueContext(t *testing.T) {
 }
 
 func TestPRContext(t *testing.T) {
-	srv, bodies := serve(t, "viewer.json", "pr_context.json", "pr_context.diff")
+	srv, bodies := serve(t, "viewer.json", "pr_context.json", "pr_context.diff", "check_runs_none.json")
 	c, err := New(context.Background(), srv.URL, cfg())
 	if err != nil {
 		t.Fatal(err)

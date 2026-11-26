@@ -29,6 +29,13 @@ type ThreadContext struct {
 	Comments []Comment
 }
 
+type CheckFailure struct {
+	Name    string
+	Log     string
+	Summary string
+	URL     string
+}
+
 type PRContext struct {
 	Number   int
 	Title    string
@@ -40,6 +47,7 @@ type PRContext struct {
 	Comments []Comment
 	Threads  []ThreadContext
 	Closes   []IssueContext
+	Failures []CheckFailure
 }
 
 type Fetcher interface {

@@ -12,7 +12,11 @@ Head: {{.Head}}, base: {{.Base}}
 {{.Body}}
 {{template "comments" .Comments}}{{range .Threads}}
 #### Unresolved thread {{.ID}} on {{.Path}} line {{.Line}}
-{{template "comments" .Comments}}{{end}}
+{{template "comments" .Comments}}{{end}}{{range .Failures}}
+#### Failed check: {{.Name}}
+{{if .Log}}{{.Log}}{{else}}{{.Summary}}
+{{.URL}}{{end}}
+{{end}}
 ### Diff against {{.Base}}
 
 {{.Diff}}

@@ -17,6 +17,7 @@ func TestIdleReasons(t *testing.T) {
 		"has PR #10":                         true,
 		"part of #1":                         true,
 		"waiting for #2 to merge":            true,
+		"worker failed":                      true,
 		"worker running":                     false,
 		"worker running on #4, #10":          false,
 		"stack worker running":               false,

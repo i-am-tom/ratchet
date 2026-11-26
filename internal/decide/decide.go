@@ -69,9 +69,19 @@ type Thread struct {
 }
 
 type Running struct {
-	Issues []int `yaml:"issues"`
-	PRs    []int `yaml:"prs"`
-	Stacks []int `yaml:"stacks"`
+	Issues []int    `yaml:"issues"`
+	PRs    []int    `yaml:"prs"`
+	Stacks []int    `yaml:"stacks"`
+	Failed []Failed `yaml:"failed"`
+}
+
+type Failed struct {
+	Kind   string `yaml:"kind"`
+	Number int    `yaml:"number"`
+	State  string `yaml:"state"`
+	Status string `yaml:"status"`
+	Log    string `yaml:"log"`
+	Report int64  `yaml:"report"`
 }
 
 type Decision struct {
@@ -80,6 +90,7 @@ type Decision struct {
 	Action      string
 	Detail      string
 	LastComment int64
+	State       string
 }
 
 func (d Decision) String() string {
@@ -96,13 +107,13 @@ func (d Decision) String() string {
 func Decide(s Snapshot, r Running) []Decision {
 	var ds []Decision
 	for _, i := range s.Issues {
-		d := issue(s, r, i)
+		d := s.failed(r, "issue", i.Number, issue(s, r, i))
 		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
 		ds = append(ds, d)
 	}
 	prs := make([]Decision, len(s.PRs))
 	for k, p := range s.PRs {
-		prs[k] = pr(s, r, p)
+		prs[k] = s.failed(r, "pr", p.Number, pr(s, r, p))
 	}
 	s.stacks(prs)
 	for k, p := range s.PRs {
@@ -122,6 +133,54 @@ func Decide(s Snapshot, r Running) []Decision {
 		ds = append(ds, d)
 	}
 	return ds
+}
+
+func (s Snapshot) failed(r Running, kind string, n int, d Decision) Decision {
+	if !strings.HasPrefix(d.Action, "spawn ") {
+		return d
+	}
+	for _, f := range r.Failed {
+		switch {
+		case f.Kind != kind || f.Number != n || s.state(kind, n, f.Report) != f.State:
+		case f.Report == 0:
+			return Decision{Action: "report failed worker", Detail: f.Status + ", log " + f.Log}
+		default:
+			return skip("worker failed")
+		}
+	}
+	d.State = s.state(kind, n, 0)
+	return d
+}
+
+func (s Snapshot) state(kind string, n int, ignore int64) string {
+	if kind == "pr" {
+		for _, p := range s.PRs {
+			if p.Number == n {
+				cs := p.comments()
+				for _, i := range p.Closes {
+					cs = append(cs, i.Comments...)
+				}
+				return fmt.Sprintf("sha %s, comment %d", p.SHA, s.latest(cs, ignore))
+			}
+		}
+	}
+	i := s.find(n)
+	prs := slices.Clone(i.PRs)
+	for _, sub := range i.SubIssues {
+		prs = append(prs, s.find(sub.Number).PRs...)
+	}
+	return fmt.Sprintf("comment %d, PRs %v, sub-issues %d", s.latest(i.Comments, ignore), prs, len(i.SubIssues))
+}
+
+func (s Snapshot) latest(cs []Comment, ignore int64) int64 {
+	var id int64
+	for _, c := range cs {
+		if c.ID == ignore || !s.trusted(c.Author) && c.Author != s.Bot {
+			continue
+		}
+		id = max(id, c.ID)
+	}
+	return id
 }
 
 func issue(s Snapshot, r Running, i Issue) Decision {

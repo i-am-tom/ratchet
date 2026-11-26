@@ -1,0 +1,13 @@
+# An issue whose worker exited without changing anything gets a failure report instead of a respawn
+bot: ratchet-bot
+owner: owner
+issues:
+  - number: 1
+    author: owner
+running:
+  failed:
+    - kind: issue
+      number: 1
+      state: "comment 0, PRs [], sub-issues 0"
+      status: exit status 1
+      log: .ratchet/logs/issue-1.log

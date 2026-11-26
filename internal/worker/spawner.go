@@ -2,6 +2,7 @@ package worker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -28,6 +29,7 @@ type Spawner struct {
 	prompt      func(decide.Decision) (string, error)
 	mu          sync.Mutex
 	running     map[string]decide.Decision
+	failed      map[string]decide.Failed
 }
 
 func New(w Worktrees, command []string, token string, maxParallel int, prompt func(decide.Decision) (string, error)) *Spawner {
@@ -39,6 +41,7 @@ func New(w Worktrees, command []string, token string, maxParallel int, prompt fu
 		maxParallel: maxParallel,
 		prompt:      prompt,
 		running:     map[string]decide.Decision{},
+		failed:      map[string]decide.Failed{},
 	}
 }
 
@@ -71,6 +74,12 @@ func (s *Spawner) Running() decide.Running {
 	slices.Sort(r.Issues)
 	slices.Sort(r.Stacks)
 	slices.Sort(r.PRs)
+	for _, f := range s.failed {
+		r.Failed = append(r.Failed, f)
+	}
+	slices.SortFunc(r.Failed, func(a, b decide.Failed) int {
+		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Number, b.Number))
+	})
 	return r
 }
 
@@ -93,17 +102,18 @@ func (s *Spawner) Spawn(ctx context.Context, d decide.Decision) error {
 		return ErrFull
 	}
 	s.running[k] = d
+	delete(s.failed, failedKey(d.Kind, d.Number))
 	s.mu.Unlock()
 
-	if err := s.start(ctx, k, prompt); err != nil {
+	if err := s.start(ctx, k, d, prompt); err != nil {
 		err = errors.Join(err, s.worktrees.Remove(ctx, k))
-		s.finish(k)
+		s.finish(k, nil)
 		return err
 	}
 	return nil
 }
 
-func (s *Spawner) start(ctx context.Context, k, prompt string) error {
+func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt string) error {
 	dir, err := s.worktrees.Create(ctx, k)
 	if err != nil {
 		return err
@@ -124,14 +134,19 @@ func (s *Spawner) start(ctx context.Context, k, prompt string) error {
 		return err
 	}
 	go func() {
+		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: log.Name()}
 		if err := cmd.Wait(); err != nil {
 			fmt.Fprintf(log, "ratchet: %v\n", err)
+			f.Status = err.Error()
+		}
+		if cmd.ProcessState != nil {
+			f.Status = cmd.ProcessState.String()
 		}
 		if err := s.worktrees.Remove(context.Background(), k); err != nil {
 			fmt.Fprintf(log, "ratchet: %v\n", err)
 		}
 		log.Close()
-		s.finish(k)
+		s.finish(k, &f)
 	}()
 	return nil
 }
@@ -162,14 +177,30 @@ func (s *Spawner) Check(ctx context.Context) (err error) {
 	return nil
 }
 
-func (s *Spawner) finish(k string) {
+func (s *Spawner) finish(k string, f *decide.Failed) {
 	s.mu.Lock()
 	delete(s.running, k)
+	if f != nil {
+		s.failed[failedKey(f.Kind, f.Number)] = *f
+	}
 	s.mu.Unlock()
 	select {
 	case s.Exited <- struct{}{}:
 	default:
 	}
+}
+
+func (s *Spawner) Reported(kind string, n int, comment int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if f, ok := s.failed[failedKey(kind, n)]; ok {
+		f.Report = comment
+		s.failed[failedKey(kind, n)] = f
+	}
+}
+
+func failedKey(kind string, n int) string {
+	return fmt.Sprintf("%s-%d", kind, n)
 }
 
 func (s *Spawner) GC(ctx context.Context) error {

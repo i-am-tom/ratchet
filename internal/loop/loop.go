@@ -20,11 +20,13 @@ type Adapter interface {
 	DeleteBranch(ctx context.Context, branch string) error
 	Retarget(ctx context.Context, pr int, base string) error
 	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
+	Comment(ctx context.Context, n int, body string) (int64, error)
 }
 
 type Spawner interface {
 	Running() decide.Running
 	Spawn(ctx context.Context, d decide.Decision) error
+	Reported(kind string, n int, comment int64)
 }
 
 func Iterate(ctx context.Context, a Adapter, s Spawner, w io.Writer) (bool, error) {
@@ -107,6 +109,12 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.CloseParent(ctx, d.Number, d.Detail)
 	case d.Action == "delete branch":
 		return a.DeleteBranch(ctx, d.Detail)
+	case d.Action == "report failed worker":
+		id, err := a.Comment(ctx, d.Number, "The last worker here exited without changing anything ("+d.Detail+"), so I won't respawn it until something here changes.")
+		if err == nil {
+			s.Reported(d.Kind, d.Number, id)
+		}
+		return err
 	case d.Action == "retarget":
 		return a.Retarget(ctx, d.Number, d.Detail)
 	}

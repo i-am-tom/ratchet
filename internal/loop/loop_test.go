@@ -40,6 +40,10 @@ func (f *fake) MergeStacked(_ context.Context, pr int, sha string) error {
 	return f.record(fmt.Sprintf("merge stacked #%d %s", pr, sha))
 }
 
+func (f *fake) UpdateBranch(_ context.Context, pr int, sha string) error {
+	return f.record(fmt.Sprintf("update branch #%d %s", pr, sha))
+}
+
 func (f *fake) CloseParent(_ context.Context, issue int, summary string) error {
 	return f.record(fmt.Sprintf("close parent #%d %s", issue, summary))
 }
@@ -98,6 +102,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 15, Action: "merge stacked"},
 	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1, log pr-16.log"},
 	{Kind: "branch", Ref: "main", Action: "open issue", Detail: "test"},
+	{Kind: "pr", Number: 7, Action: "update branch"},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -124,6 +129,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"comment #16 The last worker here failed (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
 		"reported pr #16 42",
 		"open issue CI is failing on main: test",
+		"update branch #7 aaa",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -144,6 +150,7 @@ pr      #14       -     merge                                               done
 pr      #15       -     merge stacked                                       done
 pr      #16       -     report failed worker: exit status 1, log pr-16.log  done
 branch  main      -     open issue: test                                    done
+pr      #7        -     update branch                                       done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

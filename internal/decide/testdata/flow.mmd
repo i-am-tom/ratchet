@@ -115,63 +115,67 @@ flowchart TD
     pr5{"s.above(p) #gt;= 0"}
     pr5 -->|yes| pr4
     pr5 -->|no| pr3
-    pr6("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
-    pr7{"b #gt;= 0"}
+    pr6("Decision{Action: #quot;update branch#quot;}")
+    pr7{"p.Behind"}
     pr7 -->|yes| pr6
     pr7 -->|no| pr5
-    pr8("skip(#quot;approved, waiting for mergeability#quot;)")
-    pr9{"p.Mergeable != #quot;yes#quot;"}
+    pr8("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
+    pr9{"b #gt;= 0"}
     pr9 -->|yes| pr8
     pr9 -->|no| pr7
-    pr10("skip(#quot;approved, waiting for CI#quot;)")
-    pr11{"p.CI != #quot;success#quot;"}
+    pr10("skip(#quot;approved, waiting for mergeability#quot;)")
+    pr11{"p.Mergeable != #quot;yes#quot;"}
     pr11 -->|yes| pr10
     pr11 -->|no| pr9
-    pr12["b := s.below(p)"]
-    pr12 --> pr11
-    pr13{"s.approved(p)"}
+    pr12("skip(#quot;approved, waiting for CI#quot;)")
+    pr13{"p.CI != #quot;success#quot;"}
     pr13 -->|yes| pr12
-    pr13 -->|no| pr2
-    pr14("skip(#quot;base branch is red#quot;)")
-    pr15{"s.baseRed(p)"}
+    pr13 -->|no| pr11
+    pr14["b := s.below(p)"]
+    pr14 --> pr13
+    pr15{"s.approved(p)"}
     pr15 -->|yes| pr14
-    pr15 -->|no| pr13
-    pr16("Decision{Action: #quot;request re-review#quot;}")
-    pr17{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr15 -->|no| pr2
+    pr16("skip(#quot;base branch is red#quot;)")
+    pr17{"s.baseRed(p)"}
     pr17 -->|yes| pr16
     pr17 -->|no| pr15
-    pr18["v := s.LatestReview(p)"]
-    pr18 --> pr17
-    pr19("d")
-    pr20["for k, n := s.above(p), 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Covers = append(d.Covers, s.PRs[k].Number) }"]
+    pr18("Decision{Action: #quot;request re-review#quot;}")
+    pr19{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr19 -->|yes| pr18
+    pr19 -->|no| pr17
+    pr20["v := s.LatestReview(p)"]
     pr20 --> pr19
-    pr21{"p.Mergeable == #quot;no#quot;"}
-    pr21 -->|yes| pr20
-    pr21 -->|no| pr19
-    pr22["d := Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
+    pr21("d")
+    pr22["for k, n := s.above(p), 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Covers = append(d.Covers, s.PRs[k].Number) }"]
     pr22 --> pr21
-    pr23{"len(why) #gt; 0"}
+    pr23{"p.Mergeable == #quot;no#quot;"}
     pr23 -->|yes| pr22
-    pr23 -->|no| pr18
-    pr24["why := s.outstanding(p)"]
+    pr23 -->|no| pr21
+    pr24["d := Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
     pr24 --> pr23
-    pr25("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
-    pr26{"s.mergedBase(p) != #quot;#quot;"}
-    pr26 -->|yes| pr25
-    pr26 -->|no| pr24
-    pr27("skip(#quot;worker running#quot;)")
-    pr28{"slices.Contains(r.PRs, p.Number)"}
+    pr25{"len(why) #gt; 0"}
+    pr25 -->|yes| pr24
+    pr25 -->|no| pr20
+    pr26["why := s.outstanding(p)"]
+    pr26 --> pr25
+    pr27("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
+    pr28{"s.mergedBase(p) != #quot;#quot;"}
     pr28 -->|yes| pr27
     pr28 -->|no| pr26
-    pr29("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
-    pr30{"n != 0"}
+    pr29("skip(#quot;worker running#quot;)")
+    pr30{"slices.Contains(r.PRs, p.Number)"}
     pr30 -->|yes| pr29
     pr30 -->|no| pr28
-    pr31("skip(#quot;untrusted author#quot;)")
-    pr32{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr31("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
+    pr32{"n != 0"}
     pr32 -->|yes| pr31
     pr32 -->|no| pr30
-    pr33["n := s.stackOf(r, p.Number)"]
-    pr33 --> pr32
-    pr_start --> pr33
+    pr33("skip(#quot;untrusted author#quot;)")
+    pr34{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr34 -->|yes| pr33
+    pr34 -->|no| pr32
+    pr35["n := s.stackOf(r, p.Number)"]
+    pr35 --> pr34
+    pr_start --> pr35
   end

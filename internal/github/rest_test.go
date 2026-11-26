@@ -70,12 +70,16 @@ func TestSnapshotMerged(t *testing.T) {
 
 func TestSnapshotStaleApprovals(t *testing.T) {
 	s, bodies := snapshot(t, "issues_none.json", "prs_approvals.json",
+		"compare_even.json",
 		"history_30_approved.json", "diff_approved.diff",
 		"history_30_head.json", "diff_rebased.diff",
+		"compare_even.json",
 		"history_31_approved.json", "diff_approved.diff",
 		"history_31_head.json", "diff_changed.diff",
+		"compare_even.json",
 		"history_32_approved.json", "diff_approved.diff",
 		"history_32_head.json", "diff_rebased.diff",
+		"compare_even.json",
 		"history_33_approved.json", "diff_approved.diff",
 		"history_33_head.json", "diff_approved.diff",
 		"merged_none.json")
@@ -84,24 +88,33 @@ func TestSnapshotStaleApprovals(t *testing.T) {
 			t.Errorf("PR #%d DiffChanged = %v, want %v", s.PRs[i].Number, got, want)
 		}
 	}
-	expect(t, bodies[2:18],
+	expect(t, bodies[2:22],
+		[]string{`GET /repos/acme/widgets/compare/claude/issue-29-lower...3030303030303030303030303030303030303030?per_page=1 `},
 		[]string{`associatedPullRequests`, `defaultBranchRef`, `"oid":"3000000000000000000000000000000000000000"`},
 		[]string{`GET /repos/acme/widgets/compare/2900000000000000000000000000000000000000...3000000000000000000000000000000000000000 `},
 		[]string{`"oid":"3030303030303030303030303030303030303030"`},
 		[]string{`GET /repos/acme/widgets/compare/2929292929292929292929292929292929292929...3030303030303030303030303030303030303030 `},
+		[]string{`GET /repos/acme/widgets/compare/main...3131313131313131313131313131313131313131?per_page=1 `},
 		[]string{`"oid":"3100000000000000000000000000000000000000"`},
 		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3100000000000000000000000000000000000000 `},
 		[]string{`"oid":"3131313131313131313131313131313131313131"`},
 		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3131313131313131313131313131313131313131 `},
+		[]string{`GET /repos/acme/widgets/compare/claude/issue-29-lower...3232323232323232323232323232323232323232?per_page=1 `},
 		[]string{`"oid":"3200000000000000000000000000000000000000"`},
 		[]string{`GET /repos/acme/widgets/compare/2900000000000000000000000000000000000000...3200000000000000000000000000000000000000 `},
 		[]string{`"oid":"3232323232323232323232323232323232323232"`},
 		[]string{`GET /repos/acme/widgets/compare/2929292929292929292929292929292929292929...3232323232323232323232323232323232323232 `},
+		[]string{`GET /repos/acme/widgets/compare/main...3333333333333333333333333333333333333333?per_page=1 `},
 		[]string{`"oid":"3300000000000000000000000000000000000000"`},
 		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3300000000000000000000000000000000000000 `},
 		[]string{`"oid":"3333333333333333333333333333333333333333"`},
 		[]string{`GET /repos/acme/widgets/compare/9999999999999999999999999999999999999999...3333333333333333333333333333333333333333 `},
 	)
+}
+
+func TestUpdateBranch(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.UpdateBranch(context.Background(), 7, "abc") }, "mutation.json")
+	expect(t, bodies, []string{`PUT /repos/acme/widgets/pulls/7/update-branch `, `"expected_head_sha":"abc"`})
 }
 
 func TestComment(t *testing.T) {

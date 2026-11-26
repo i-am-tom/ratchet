@@ -1,0 +1,32 @@
+# At most one PR merges into a base per iteration; other merges and branch updates into it wait for CI on the new base
+bot: ratchet-bot
+owner: owner
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    ci: success
+    mergeable: yes
+    behind: true
+    reviews:
+      - author: owner
+        state: APPROVED

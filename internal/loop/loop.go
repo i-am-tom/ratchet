@@ -16,6 +16,7 @@ type Adapter interface {
 	MarkReady(ctx context.Context, pr int) error
 	Merge(ctx context.Context, pr int, sha string) error
 	MergeStacked(ctx context.Context, pr int, sha string) error
+	UpdateBranch(ctx context.Context, pr int, sha string) error
 	CloseParent(ctx context.Context, issue int, summary string) error
 	DeleteBranch(ctx context.Context, branch string) error
 	Retarget(ctx context.Context, pr int, base string) error
@@ -104,6 +105,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 			return a.Merge(ctx, d.Number, p.SHA)
 		}
 		return a.MergeStacked(ctx, d.Number, p.SHA)
+	case d.Action == "update branch":
+		return a.UpdateBranch(ctx, d.Number, find(snap, d.Number).SHA)
 	case d.Action == "request re-review":
 		p := find(snap, d.Number)
 		v := snap.LatestReview(p)

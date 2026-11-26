@@ -52,6 +52,7 @@ type PR struct {
 	SHA       string    `yaml:"sha"`
 	CI        string    `yaml:"ci"`
 	Mergeable string    `yaml:"mergeable"`
+	Behind    bool      `yaml:"behind"`
 	Reviews   []Review  `yaml:"reviews"`
 	Comments  []Comment `yaml:"comments"`
 	Threads   []Thread  `yaml:"threads"`
@@ -145,6 +146,7 @@ func Decide(s Snapshot, r Running) []Decision {
 		prs[k] = s.failed(r, "pr", p.Number, pr(s, r, p))
 	}
 	s.stacks(prs)
+	s.oneMergePerBase(prs)
 	for k, p := range s.PRs {
 		d := s.carryApproval(p, prs[k])
 		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
@@ -416,6 +418,8 @@ func pr(s Snapshot, r Running, p PR) Decision {
 			return skip("approved, waiting for mergeability")
 		case b >= 0:
 			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
+		case p.Behind:
+			return Decision{Action: "update branch"}
 		case s.above(p) >= 0:
 			return Decision{Action: "merge stacked"}
 		}
@@ -481,6 +485,23 @@ func (s Snapshot) stacks(ds []Decision) {
 	for k := range s.PRs {
 		if b, ok := busy[roots[k]]; ok && b != k && !(strings.HasPrefix(ds[k].Action, "merge") && ds[b].Detail == "worker running") {
 			ds[k] = skip(fmt.Sprintf("stack busy (#%d)", s.PRs[b].Number))
+		}
+	}
+}
+
+func (s Snapshot) oneMergePerBase(ds []Decision) {
+	merging := map[string]bool{}
+	for k, p := range s.PRs {
+		if strings.HasPrefix(ds[k].Action, "merge") {
+			if merging[p.Base] {
+				ds[k] = skip("approved, waiting for CI on the new base")
+			}
+			merging[p.Base] = true
+		}
+	}
+	for k, p := range s.PRs {
+		if ds[k].Action == "update branch" && merging[p.Base] {
+			ds[k] = skip("approved, waiting for CI on the new base")
 		}
 	}
 }

@@ -10,14 +10,15 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var update = flag.Bool("update", false, "rewrite want.txt")
+var update = flag.Bool("update", false, "rewrite golden files")
 
 func TestGolden(t *testing.T) {
-	dirs, err := filepath.Glob("testdata/*")
+	snaps, err := filepath.Glob("testdata/*/snapshot.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range dirs {
+	for _, snap := range snaps {
+		dir := filepath.Dir(snap)
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join(dir, "snapshot.yaml"))
 			if err != nil {

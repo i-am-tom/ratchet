@@ -39,9 +39,8 @@ func TestTasksOpenOncePerPeriod(t *testing.T) {
 	if !reflect.DeepEqual(ds[0], want) {
 		t.Errorf("got %+v, want %+v", ds[0], want)
 	}
-	// The open task issue is bot-authored but doesn't await sign-off: the
-	// owner authorised it by configuring the task.
-	if ds[1].Action != SpawnIssue {
+	// The open task issue awaits sign-off like any other issue.
+	if ds[1].Action != Skip || ds[1].Reason != "awaiting sign-off" {
 		t.Errorf("task issue decision = %+v", ds[1])
 	}
 }

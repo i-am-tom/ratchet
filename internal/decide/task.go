@@ -3,7 +3,6 @@ package decide
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -48,18 +47,6 @@ func (s Snapshot) tasks() []Decision {
 func (s Snapshot) hasIssue(title string) bool {
 	for _, i := range s.Issues {
 		if i.Title == title {
-			return true
-		}
-	}
-	return false
-}
-
-// isTask reports whether i was opened for a configured task. The owner
-// authorised the task by writing it into the config, so unlike other
-// bot-authored issues it doesn't await sign-off.
-func (s Snapshot) isTask(i Issue) bool {
-	for _, t := range s.Tasks {
-		if strings.HasPrefix(i.Title, t.Title+" (") && strings.HasSuffix(i.Title, ")") {
 			return true
 		}
 	}

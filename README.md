@@ -83,8 +83,8 @@ Each task file listed under `tasks` becomes one issue per period (day, week or
 month), with the period stamped into the title. Before opening one, Ratchet
 checks GitHub for an issue it already opened with that title — open or
 closed — so a task issue is opened at most once per period, however often
-Ratchet restarts. Task issues don't await sign-off: writing the task file is
-the sign-off.
+Ratchet restarts. Like any other issue, a task issue awaits sign-off before a
+worker picks it up.
 
 ## Webhooks
 

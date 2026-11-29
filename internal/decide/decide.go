@@ -361,7 +361,7 @@ func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 }
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
-	return !i.Ready && !s.isTask(i)
+	return !i.Ready
 }
 
 func (s Snapshot) unanswered(i Issue) bool {

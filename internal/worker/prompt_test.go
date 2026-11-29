@@ -85,7 +85,7 @@ func TestPromptGolden(t *testing.T) {
 		"issue-conflicts":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
 		"issue-new":            {Kind: "issue", Number: 8, Action: "spawn issue worker"},
 		"discussion":           {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
-		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Detail: "#51, #52", LastComment: 1003},
+		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Layers: []int{51, 52}, LastComment: 1003},
 		"pr":                   {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
 		"pr-conflicts":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
 		"pr-conflicts-stacked": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
@@ -169,7 +169,7 @@ func TestSlug(t *testing.T) {
 }
 
 func TestPromptLayers(t *testing.T) {
-	d := decide.Decision{Number: 50, Action: "spawn stack worker", Detail: "#51, #52", Adopt: []string{"claude/issue-49-base"}}
+	d := decide.Decision{Number: 50, Action: "spawn stack worker", Layers: []int{51, 52}, Adopt: []string{"claude/issue-49-base"}}
 	p, err := Prompt("o/r", fixture{})(context.Background(), d)
 	if err != nil {
 		t.Fatal(err)

@@ -10,6 +10,52 @@ import (
 
 var ErrNativeStack = errors.New("pull request is part of a native stack")
 
+type Action string
+
+const (
+	Skip            Action = "skip"
+	SpawnIssue      Action = "spawn issue worker"
+	SpawnDiscussion Action = "spawn discussion worker"
+	SpawnStack      Action = "spawn stack worker"
+	SpawnPR         Action = "spawn PR worker"
+	SpawnReview     Action = "spawn review worker"
+	MarkReady       Action = "mark ready"
+	Merge           Action = "merge"
+	MergeStacked    Action = "merge stacked"
+	UpdateBranch    Action = "update branch"
+	RequestReReview Action = "request re-review"
+	CloseParent     Action = "close parent"
+	CreateSubIssues Action = "create sub-issues"
+	Delete          Action = "delete"
+	ReportFailed    Action = "report failed worker"
+	Retarget        Action = "retarget"
+	OpenIssue       Action = "open issue"
+)
+
+func (a Action) Worker() string {
+	switch a {
+	case SpawnIssue:
+		return "issue"
+	case SpawnDiscussion:
+		return "discussion"
+	case SpawnStack:
+		return "stack"
+	case SpawnPR:
+		return "pr"
+	case SpawnReview:
+		return "review"
+	}
+	return ""
+}
+
+func (a Action) spawns() bool {
+	return a.Worker() != ""
+}
+
+func (a Action) merges() bool {
+	return a == Merge || a == MergeStacked
+}
+
 type Snapshot struct {
 	Bot     string   `yaml:"bot"`
 	Trusted []string `yaml:"trusted"`
@@ -102,13 +148,15 @@ type Decision struct {
 	Kind        string
 	Number      int
 	Ref         string
-	Action      string
+	Action      Action
 	Detail      string
+	Reason      string
 	LastComment int64
 	State       string
 	Adopt       []string
 	Stacked     bool
 	Covers      []int
+	Layers      []int
 	SubIssues   []Proposed
 }
 
@@ -158,9 +206,9 @@ func Decide(s Snapshot, r Running) []Decision {
 		if p.Author != s.Bot {
 			continue
 		}
-		d := Decision{Action: "delete"}
+		d := Decision{Action: Delete}
 		if k := s.above(p); k >= 0 {
-			d = skip(fmt.Sprintf("waiting for #%d to retarget", s.PRs[k].Number))
+			d = skip("waiting for #N to retarget", s.PRs[k].Number)
 		}
 		d.Kind, d.Ref = "branch", p.Head
 		ds = append(ds, d)
@@ -176,37 +224,37 @@ func (r Running) throttle(ds []Decision) {
 	free := r.Limit - len(r.Issues) - len(r.PRs) - len(r.Stacks)
 	for rank := 0; rank <= 2; rank++ {
 		for k, d := range ds {
-			if !strings.HasPrefix(d.Action, "spawn ") || spawnRank(d.Action) != rank {
+			if !d.Action.spawns() || spawnRank(d.Action) != rank {
 				continue
 			}
 			if free > 0 {
 				free--
 				continue
 			}
-			ds[k].Action, ds[k].Detail = "skip", "waiting for a worker slot"
+			ds[k].Action, ds[k].Detail, ds[k].Reason = Skip, "waiting for a worker slot", "waiting for a worker slot"
 		}
 	}
 }
 
-func spawnRank(action string) int {
+func spawnRank(action Action) int {
 	switch action {
-	case "spawn PR worker":
+	case SpawnPR:
 		return 0
-	case "spawn stack worker":
+	case SpawnStack:
 		return 1
 	}
 	return 2
 }
 
 func (s Snapshot) failed(r Running, kind string, n int, d Decision) Decision {
-	if !strings.HasPrefix(d.Action, "spawn ") {
+	if !d.Action.spawns() {
 		return d
 	}
 	for _, f := range r.Failed {
 		switch {
 		case f.Kind != kind || f.Number != n || s.state(kind, n, f.Report) != f.State:
 		case f.Report == 0:
-			return Decision{Action: "report failed worker", Detail: f.Status + ", log " + f.Log}
+			return Decision{Action: ReportFailed, Detail: f.Status + ", log " + f.Log}
 		default:
 			return skip("worker failed")
 		}
@@ -248,11 +296,11 @@ func (s Snapshot) latest(cs []Comment, ignore int64) int64 {
 
 func issue(s Snapshot, r Running, i Issue) Decision {
 	if p := s.closedBy(i.Number); p != 0 {
-		return skip(fmt.Sprintf("closed by #%d", p))
+		return skip("closed by #N", p)
 	}
 	if p := s.parentOf(i.Number); p != 0 {
-		d := skip(fmt.Sprintf("part of #%d", p))
-		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == "spawn stack worker" && !s.awaitingSignOff(i) {
+		d := skip("part of #N", p)
+		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == SpawnStack && !s.awaitingSignOff(i) {
 			return d
 		}
 		return s.discuss(r, i, d)
@@ -262,11 +310,11 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 	}
 	switch {
 	case len(i.PRs) > 0:
-		return skip(fmt.Sprintf("has PR #%d", i.PRs[0]))
+		return skip("has PR #N", i.PRs[0])
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
 	case len(i.BlockedBy) > 0:
-		return s.discuss(r, i, skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0])))
+		return s.discuss(r, i, skip("blocked by #N", i.BlockedBy[0]))
 	}
 	if subs := s.proposal(i); len(subs) > 0 {
 		switch {
@@ -279,7 +327,7 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		for k, sub := range subs {
 			titles[k] = sub.Title
 		}
-		return Decision{Action: "create sub-issues", Detail: strings.Join(titles, ", "), SubIssues: subs}
+		return Decision{Action: CreateSubIssues, Detail: strings.Join(titles, ", "), SubIssues: subs}
 	}
 	switch {
 	case s.awaitingSignOff(i):
@@ -289,7 +337,7 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
 	}
-	return Decision{Action: "spawn issue worker"}
+	return Decision{Action: SpawnIssue}
 }
 
 func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
@@ -299,7 +347,7 @@ func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
 	}
-	return Decision{Action: "spawn discussion worker"}
+	return Decision{Action: SpawnDiscussion}
 }
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
@@ -307,49 +355,49 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
-	var all, open, todo, unsigned, busy, adopt []string
+	var all, open, todo, unsigned, busy []int
+	var adopt []string
 	if slices.Contains(r.Issues, i.Number) {
-		busy = append(busy, fmt.Sprintf("#%d", i.Number))
+		busy = append(busy, i.Number)
 	}
 	for _, sub := range i.SubIssues {
-		n := fmt.Sprintf("#%d", sub.Number)
-		all = append(all, n)
+		all = append(all, sub.Number)
 		if sub.State != "open" {
 			continue
 		}
-		open = append(open, n)
+		open = append(open, sub.Number)
 		switch si := s.find(sub.Number); {
 		case s.closedBy(si.Number) != 0:
 		case len(si.PRs) > 0:
 			for _, p := range si.PRs {
 				if slices.Contains(r.PRs, p) {
-					busy = append(busy, fmt.Sprintf("#%d", p))
+					busy = append(busy, p)
 				}
 			}
 			if h := s.headOf(si.PRs[0]); h != "" {
 				adopt = append(adopt, h)
 			}
 		case s.awaitingSignOff(si):
-			unsigned = append(unsigned, n)
+			unsigned = append(unsigned, sub.Number)
 		default:
-			todo = append(todo, n)
+			todo = append(todo, sub.Number)
 		}
 	}
 	switch {
 	case !s.trusted(i.Author) && i.Author != s.Bot:
 		return skip("untrusted author")
 	case len(open) == 0:
-		return Decision{Action: "close parent", Detail: strings.Join(all, ", ")}
+		return Decision{Action: CloseParent, Detail: Refs(all)}
 	case slices.Contains(r.Stacks, i.Number):
 		return skip("stack worker running")
 	case len(busy) > 0:
-		return skip("worker running on " + strings.Join(busy, ", "))
+		return skip("worker running on #N", busy...)
 	case len(todo) == 0 && len(unsigned) == 0:
 		return skip("sub-issues in review")
 	case len(todo) == 0:
 		return s.discuss(r, i, skip("sub-issues awaiting sign-off"))
 	}
-	return Decision{Action: "spawn stack worker", Detail: strings.Join(todo, ", "), Adopt: adopt}
+	return Decision{Action: SpawnStack, Detail: Refs(todo), Layers: todo, Adopt: adopt}
 }
 
 func (s Snapshot) headOf(pr int) string {
@@ -406,14 +454,14 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	case !s.trusted(p.Author) && p.Author != s.Bot:
 		return skip("untrusted author")
 	case n != 0:
-		return skip(fmt.Sprintf("stack worker running on #%d", n))
+		return skip("stack worker running on #N", n)
 	case slices.Contains(r.PRs, p.Number):
 		return skip("worker running")
 	case s.mergedBase(p) != "":
-		return Decision{Action: "retarget", Detail: s.mergedBase(p)}
+		return Decision{Action: Retarget, Detail: s.mergedBase(p)}
 	}
 	if why := s.outstanding(p); len(why) > 0 {
-		d := Decision{Action: "spawn PR worker", Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+		d := Decision{Action: SpawnPR, Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
 		if p.Mergeable == "no" {
 			for k, n := s.above(p), 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
 				d.Covers = append(d.Covers, s.PRs[k].Number)
@@ -422,7 +470,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return d
 	}
 	if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
-		return Decision{Action: "request re-review"}
+		return Decision{Action: RequestReReview}
 	}
 	if s.baseRed(p) {
 		return skip("base branch is red")
@@ -434,19 +482,19 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		case p.Mergeable != "yes":
 			return skip("approved, waiting for mergeability")
 		case b >= 0:
-			return skip(fmt.Sprintf("waiting for #%d to merge", s.PRs[b].Number))
+			return skip("waiting for #N to merge", s.PRs[b].Number)
 		case p.Behind:
-			return Decision{Action: "update branch"}
+			return Decision{Action: UpdateBranch}
 		case s.above(p) >= 0:
-			return Decision{Action: "merge stacked"}
+			return Decision{Action: MergeStacked}
 		}
-		return Decision{Action: "merge"}
+		return Decision{Action: Merge}
 	}
 	if p.Draft && p.CI == "success" {
-		return Decision{Action: "mark ready"}
+		return Decision{Action: MarkReady}
 	}
 	if p.CI == "success" && !s.reviewedByBot(p) {
-		return Decision{Action: "spawn review worker"}
+		return Decision{Action: SpawnReview}
 	}
 	return skip("awaiting review")
 }
@@ -489,10 +537,10 @@ func (s Snapshot) outstanding(p PR) []string {
 }
 
 func (s Snapshot) carryApproval(p PR, d Decision) Decision {
-	switch reason(d) {
+	switch d.Reason {
 	case "worker running", "stack worker running on #N", "stack busy (#N)":
 		if s.approved(p) && !s.LatestReview(p).DiffChanged {
-			d.Detail = "approved, " + d.Detail
+			d.Detail, d.Reason = "approved, "+d.Detail, "approved, "+d.Reason
 		}
 	}
 	return d
@@ -507,7 +555,7 @@ func (s Snapshot) stacks(ds []Decision) {
 		for j := s.below(s.PRs[k]); j >= 0 && depths[k] < len(s.PRs); j = s.below(s.PRs[j]) {
 			roots[k], depths[k] = j, depths[k]+1
 		}
-		if ds[k].Action != "spawn PR worker" && ds[k].Detail != "worker running" {
+		if ds[k].Action != SpawnPR && ds[k].Reason != "worker running" {
 			continue
 		}
 		if b, ok := busy[roots[k]]; !ok || rank(ds[k], depths[k]) < rank(ds[b], depths[b]) {
@@ -515,8 +563,8 @@ func (s Snapshot) stacks(ds []Decision) {
 		}
 	}
 	for k := range s.PRs {
-		if b, ok := busy[roots[k]]; ok && b != k && !(strings.HasPrefix(ds[k].Action, "merge") && ds[b].Detail == "worker running") {
-			ds[k] = skip(fmt.Sprintf("stack busy (#%d)", s.PRs[b].Number))
+		if b, ok := busy[roots[k]]; ok && b != k && !(ds[k].Action.merges() && ds[b].Reason == "worker running") {
+			ds[k] = skip("stack busy (#N)", s.PRs[b].Number)
 		}
 	}
 }
@@ -524,7 +572,7 @@ func (s Snapshot) stacks(ds []Decision) {
 func (s Snapshot) oneMergePerBase(ds []Decision) {
 	merging := map[string]bool{}
 	for k, p := range s.PRs {
-		if strings.HasPrefix(ds[k].Action, "merge") {
+		if ds[k].Action.merges() {
 			if merging[p.Base] {
 				ds[k] = skip("approved, waiting for CI on the new base")
 			}
@@ -532,14 +580,14 @@ func (s Snapshot) oneMergePerBase(ds []Decision) {
 		}
 	}
 	for k, p := range s.PRs {
-		if ds[k].Action == "update branch" && merging[p.Base] {
+		if ds[k].Action == UpdateBranch && merging[p.Base] {
 			ds[k] = skip("approved, waiting for CI on the new base")
 		}
 	}
 }
 
 func rank(d Decision, depth int) int {
-	if d.Detail == "worker running" {
+	if d.Reason == "worker running" {
 		return depth
 	}
 	return depth + 1<<30
@@ -613,7 +661,7 @@ func (s Snapshot) redDefault() (Decision, bool) {
 			return Decision{}, false
 		}
 	}
-	return Decision{Kind: "branch", Ref: s.Default.Name, Action: "open issue", Detail: s.Default.Check}, true
+	return Decision{Kind: "branch", Ref: s.Default.Name, Action: OpenIssue, Detail: s.Default.Check}, true
 }
 
 func Refs(ns []int) string {
@@ -624,8 +672,12 @@ func Refs(ns []int) string {
 	return strings.Join(ss, ", ")
 }
 
-func skip(reason string) Decision {
-	return Decision{Action: "skip", Detail: reason}
+func skip(reason string, ns ...int) Decision {
+	d := Decision{Action: Skip, Detail: reason, Reason: reason}
+	if len(ns) > 0 {
+		d.Detail = strings.Replace(reason, "#N", Refs(ns), 1)
+	}
+	return d
 }
 
 func (s Snapshot) trusted(login string) bool {

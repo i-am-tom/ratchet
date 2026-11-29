@@ -77,7 +77,7 @@ func perform(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, ds
 	for i, d := range ds {
 		err := act(ctx, a, s, snap, d)
 		switch {
-		case d.Action == "skip":
+		case d.Action == decide.Skip:
 		case errors.Is(err, decide.ErrNativeStack):
 			results[i] = "waiting for GitHub to retarget"
 		case err != nil:
@@ -92,33 +92,33 @@ func perform(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, ds
 }
 
 func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d decide.Decision) error {
-	switch {
-	case d.Action == "skip":
+	switch d.Action {
+	case decide.Skip:
 		return nil
-	case strings.HasPrefix(d.Action, "spawn "):
+	case decide.SpawnIssue, decide.SpawnDiscussion, decide.SpawnStack, decide.SpawnPR, decide.SpawnReview:
 		return s.Spawn(ctx, d)
-	case d.Action == "mark ready":
+	case decide.MarkReady:
 		return a.MarkReady(ctx, d.Number)
-	case d.Action == "merge" || d.Action == "merge stacked":
+	case decide.Merge, decide.MergeStacked:
 		p := find(snap, d.Number)
 		if p.Draft {
 			if err := a.MarkReady(ctx, d.Number); err != nil {
 				return err
 			}
 		}
-		if d.Action == "merge" {
+		if d.Action == decide.Merge {
 			return a.Merge(ctx, d.Number, p.SHA)
 		}
 		return a.MergeStacked(ctx, d.Number, p.SHA)
-	case d.Action == "update branch":
+	case decide.UpdateBranch:
 		return a.UpdateBranch(ctx, d.Number, find(snap, d.Number).SHA)
-	case d.Action == "request re-review":
+	case decide.RequestReReview:
 		p := find(snap, d.Number)
 		v := snap.LatestReview(p)
 		return a.RequestReReview(ctx, d.Number, v.ID, v.Commit, p.SHA)
-	case d.Action == "close parent":
+	case decide.CloseParent:
 		return a.CloseParent(ctx, d.Number, d.Detail)
-	case d.Action == "create sub-issues":
+	case decide.CreateSubIssues:
 		var created []string
 		var errs []error
 		for _, sub := range d.SubIssues {
@@ -134,17 +134,17 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 			errs = append(errs, err)
 		}
 		return errors.Join(errs...)
-	case d.Action == "delete":
+	case decide.Delete:
 		return a.DeleteBranch(ctx, d.Ref)
-	case d.Action == "report failed worker":
+	case decide.ReportFailed:
 		id, err := a.Comment(ctx, d.Number, "The last worker here failed ("+d.Detail+"), so I won't respawn it until something here changes.")
 		if err == nil {
 			s.Reported(d.Kind, d.Number, id)
 		}
 		return err
-	case d.Action == "retarget":
+	case decide.Retarget:
 		return a.Retarget(ctx, d.Number, d.Detail)
-	case d.Action == "open issue":
+	case decide.OpenIssue:
 		title := decide.BaseIssueTitle(d.Ref, d.Detail)
 		body := fmt.Sprintf("CI is red on `%s`, so every PR based on it fails the same checks. PRs whose only problem is a failure shared with `%s` are skipped until this is fixed.", d.Ref, d.Ref)
 		return a.OpenIssue(ctx, title, body)
@@ -255,7 +255,7 @@ func tabulate(ds []decide.Decision, titles, results []string) string {
 		if d.LastComment != 0 {
 			seen = fmt.Sprint(d.LastComment)
 		}
-		decision := d.Action
+		decision := string(d.Action)
 		if d.Detail != "" {
 			decision += ": " + d.Detail
 		}

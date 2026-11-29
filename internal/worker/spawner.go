@@ -381,10 +381,10 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 			if err := s.rebaseStack(ctx, dir, p, log); err != nil {
 				return err
 			}
-			if err := s.worktrees.gh(ctx, dir, "stack", "push"); err != nil {
-				return err
-			}
-		} else if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {
+			// gh stack may maintain the PR body itself; don't overwrite it.
+			return s.worktrees.gh(ctx, dir, "stack", "push")
+		}
+		if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {
 			return err
 		}
 		if body := s.prBody(ctx, dir, p.Spec.Base, log); body != "" {

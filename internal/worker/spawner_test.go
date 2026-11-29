@@ -751,6 +751,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	}
 	p := &poster{}
 	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Fix it'"}, 2, prPrompt, p)
+	s.PRBody = bodyScript(t, `echo "Changes against $1."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -758,6 +759,9 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack push"}
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	if len(p.prBodies()) != 0 {
+		t.Errorf("pr edits = %v", p.prBodies())
 	}
 }
 

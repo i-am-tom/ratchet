@@ -45,7 +45,9 @@ Each task file defines one issue:
 ```yaml
 title: Audit the docs      # Title of the issue (required); the period is
                            # appended, e.g. "Audit the docs (2026-01)".
-every: month               # day, week or month (required), in UTC.
+every: month               # day, week or month (required). Periods are
+                           # UTC calendar days, ISO weeks and calendar
+                           # months, so a new one starts at midnight UTC.
 body: |                    # Body of the issue. Default: "".
   Check the documentation for drift against the code.
 ```

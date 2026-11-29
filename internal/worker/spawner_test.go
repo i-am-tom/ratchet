@@ -32,7 +32,7 @@ type poster struct {
 	comments []string
 	replies  []string
 	edits    []string
-	subs     []string
+	unready  []string
 	prs      []string
 	closes   []string
 }
@@ -58,11 +58,11 @@ func (p *poster) EditIssueBody(_ context.Context, n int, body string) error {
 	return nil
 }
 
-func (p *poster) CreateSubIssue(_ context.Context, parent int, title, body string) (int, error) {
+func (p *poster) RemoveReady(_ context.Context, n int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.subs = append(p.subs, fmt.Sprintf("#%d: %s: %s", parent, title, body))
-	return 51 + len(p.subs), nil
+	p.unready = append(p.unready, fmt.Sprintf("#%d", n))
+	return nil
 }
 
 func (p *poster) CreatePR(_ context.Context, head, base, title, body string) error {
@@ -100,7 +100,7 @@ func (p *poster) posted() ([]string, []string) {
 func (p *poster) applied() ([]string, []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.edits, p.subs
+	return p.edits, p.unready
 }
 
 func wait(t *testing.T, s *Spawner) {
@@ -234,7 +234,9 @@ func TestSpawnPostsOutput(t *testing.T) {
 	}
 }
 
-func TestSpawnAppliesIssueEdits(t *testing.T) {
+const proposed = "Proposed sub-issues:\n\n#### 1. One\n\nA\n\n#### 2. Two\n\nB\n\nAdd the `ready` label to create them as sub-issues and start work; comment to revise.\n\n<!-- ratchet:sub-issues\n[{\"title\":\"One\",\"body\":\"A\"},{\"title\":\"Two\",\"body\":\"B\"}]\n-->"
+
+func TestSpawnProposesSubIssues(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
 	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"issue_body":"Updated.","sub_issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}],"comments":[{"number":7,"body":"Decomposed."}]}' > .ratchet/out.json`
@@ -243,15 +245,30 @@ func TestSpawnAppliesIssueEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	edits, subs := p.applied()
+	edits, unready := p.applied()
 	if !reflect.DeepEqual(edits, []string{"#7: Updated."}) {
 		t.Errorf("edits = %v", edits)
 	}
-	if !reflect.DeepEqual(subs, []string{"#7: One: A", "#7: Two: B"}) {
-		t.Errorf("subs = %v", subs)
+	if !reflect.DeepEqual(unready, []string{"#7"}) {
+		t.Errorf("unready = %v", unready)
 	}
 	cs, _ := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: Decomposed.\n\nCreated sub-issues: #52, #53"}) {
+	if !reflect.DeepEqual(cs, []string{"#7: Decomposed.\n\n" + proposed}) {
+		t.Errorf("comments = %v", cs)
+	}
+}
+
+func TestSpawnProposesSubIssuesWithoutComment(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"sub_issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}]}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: " + proposed}) {
 		t.Errorf("comments = %v", cs)
 	}
 }

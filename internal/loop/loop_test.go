@@ -21,6 +21,7 @@ type fake struct {
 	running decide.Running
 	fail    map[string]error
 	calls   []string
+	created int
 }
 
 func (f *fake) record(call string) error {
@@ -70,6 +71,11 @@ func (f *fake) OpenIssue(_ context.Context, title, body string) error {
 	return f.record("open issue " + title)
 }
 
+func (f *fake) CreateSubIssue(_ context.Context, parent int, title, body string) (int, error) {
+	f.created++
+	return 50 + f.created, f.record(fmt.Sprintf("create sub-issue #%d %s: %s", parent, title, body))
+}
+
 func (f *fake) Running() decide.Running { return f.running }
 
 func (f *fake) Reported(kind string, n int, comment int64) {
@@ -105,6 +111,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1, log pr-16.log"},
 	{Kind: "branch", Ref: "main", Action: "open issue", Detail: "test"},
 	{Kind: "pr", Number: 7, Action: "update branch"},
+	{Kind: "issue", Number: 17, Action: "create sub-issues", Detail: "One, Two", SubIssues: []decide.Proposed{{Title: "One", Body: "A"}, {Title: "Two", Body: "B"}}},
 }
 
 func TestPerformActsOnEveryDecision(t *testing.T) {
@@ -132,6 +139,9 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"reported pr #16 42",
 		"open issue CI is failing on main: test",
 		"update branch #7 aaa",
+		"create sub-issue #17 One: A",
+		"create sub-issue #17 Two: B",
+		"comment #17 Created sub-issues: #51, #52\n\n<!-- ratchet:sub-issues-created -->",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
@@ -153,6 +163,7 @@ pr      #15       Draft two     -     merge stacked                             
 pr      #16       -             -     report failed worker: exit status 1, log pr-16.log  done
 branch  main      -             -     open issue: test                                    done
 pr      #7        Add widgets   -     update branch                                       done
+issue   #17       -             -     create sub-issues: One, Two                         done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

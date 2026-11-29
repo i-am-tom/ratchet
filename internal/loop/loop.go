@@ -27,6 +27,7 @@ type Adapter interface {
 	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
 	Comment(ctx context.Context, n int, body string) (int64, error)
 	OpenIssue(ctx context.Context, title, body string) error
+	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
 }
 
 type Spawner interface {
@@ -117,6 +118,22 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.RequestReReview(ctx, d.Number, v.ID, v.Commit, p.SHA)
 	case d.Action == "close parent":
 		return a.CloseParent(ctx, d.Number, d.Detail)
+	case d.Action == "create sub-issues":
+		var created []string
+		var errs []error
+		for _, sub := range d.SubIssues {
+			n, err := a.CreateSubIssue(ctx, d.Number, sub.Title, sub.Body)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			created = append(created, fmt.Sprintf("#%d", n))
+		}
+		if len(created) > 0 {
+			_, err := a.Comment(ctx, d.Number, "Created sub-issues: "+strings.Join(created, ", ")+"\n\n"+decide.CreatedMarker)
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
 	case d.Action == "delete":
 		return a.DeleteBranch(ctx, d.Ref)
 	case d.Action == "report failed worker":

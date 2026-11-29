@@ -16,13 +16,14 @@ var prompts embed.FS
 var templates = template.Must(template.New("").Funcs(template.FuncMap{"join": strings.Join, "refs": decide.Refs}).ParseFS(prompts, "prompts/*.tmpl"))
 
 type Prompted struct {
-	Numbers []int
-	Spec    Spec
-	Title   string
-	Adopt   []string
-	Layers  []Layer
-	Render  func(conflicts []string) (string, error)
-	Rebase  func(branch string, conflicts []string) (string, error)
+	Numbers     []int
+	Spec        Spec
+	Title       string
+	Adopt       []string
+	Layers      []Layer
+	NeedsReview bool
+	Render      func(conflicts []string) (string, error)
+	Rebase      func(branch string, conflicts []string) (string, error)
 }
 
 type Layer struct {
@@ -100,6 +101,15 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 				err := templates.ExecuteTemplate(&b, "rebase.tmpl", data)
 				return b.String(), err
 			}
+		case "review":
+			pc, err := f.PRContext(ctx, d.Number, d.LastComment)
+			if err != nil {
+				return Prompted{}, err
+			}
+			data.PR = &pc
+			p.Title = pc.Title
+			p.Spec = Spec{Detach: pc.Head}
+			p.NeedsReview = true
 		}
 		p.Render = func(conflicts []string) (string, error) {
 			data.Conflicts = conflicts

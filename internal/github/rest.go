@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
+	"github.com/i-am-tom/ratchet/internal/worker"
 )
 
 func (c *Client) do(ctx context.Context, method, path string, body any) error {
@@ -157,6 +158,27 @@ func (c *Client) EnsureBodyCloses(ctx context.Context, head string, n int) error
 
 func (c *Client) OpenIssue(ctx context.Context, title, body string) error {
 	return c.do(ctx, http.MethodPost, "/issues", map[string]string{"title": title, "body": body + c.footer})
+}
+
+func (c *Client) CreateReview(ctx context.Context, n int, event, body string, comments []worker.OutputReviewComment) error {
+	payload := map[string]any{"event": event, "body": body + c.footer}
+	cs := make([]map[string]any, len(comments))
+	for i, cm := range comments {
+		cs[i] = map[string]any{"path": cm.Path, "line": cm.Line, "side": "RIGHT", "body": cm.Body}
+		if cm.Side != "" {
+			cs[i]["side"] = cm.Side
+		}
+	}
+	if len(cs) > 0 {
+		payload["comments"] = cs
+	}
+	err := c.do(ctx, http.MethodPost, fmt.Sprintf("/pulls/%d/reviews", n), payload)
+	if err != nil && event != "COMMENT" && strings.Contains(err.Error(), "own pull request") {
+		payload["event"] = "COMMENT"
+		payload["body"] = "Verdict: " + event + "\n\n" + body + c.footer
+		return c.do(ctx, http.MethodPost, fmt.Sprintf("/pulls/%d/reviews", n), payload)
+	}
+	return err
 }
 
 func (c *Client) Comment(ctx context.Context, n int, body string) (int64, error) {

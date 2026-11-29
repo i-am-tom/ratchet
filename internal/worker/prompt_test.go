@@ -90,6 +90,7 @@ func TestPromptGolden(t *testing.T) {
 		"pr-conflicts":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
 		"pr-conflicts-stacked": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
 		"rebase":               {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
+		"review":               {Kind: "pr", Number: 12, Action: "spawn review worker", LastComment: 1004},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, err := Prompt("o/r", fixture{})(context.Background(), d)
@@ -146,6 +147,10 @@ func TestPromptSpec(t *testing.T) {
 	p, err = f(context.Background(), decide.Decision{Number: 9, Action: "spawn discussion worker"})
 	if err != nil || p.Spec != (Spec{}) {
 		t.Errorf("discussion spec = %+v (%v)", p.Spec, err)
+	}
+	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn review worker"})
+	if err != nil || p.Spec != (Spec{Detach: "claude/issue-7-thing"}) || !p.NeedsReview {
+		t.Errorf("review spec = %+v needsReview=%t (%v)", p.Spec, p.NeedsReview, err)
 	}
 }
 

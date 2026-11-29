@@ -25,6 +25,7 @@ var ErrFull = errors.New("max_parallel workers running")
 type Poster interface {
 	Comment(ctx context.Context, n int, body string) (int64, error)
 	Reply(ctx context.Context, thread, body string, resolve bool) error
+	CreateReview(ctx context.Context, n int, event, body string, comments []OutputReviewComment) error
 	EditIssueBody(ctx context.Context, n int, body string) error
 	RemoveReady(ctx context.Context, n int) error
 	CreatePR(ctx context.Context, head, base, title, body string) error
@@ -67,7 +68,7 @@ func key(d decide.Decision) (string, error) {
 		return fmt.Sprintf("issue-%d", d.Number), nil
 	case "spawn stack worker":
 		return fmt.Sprintf("stack-%d", d.Number), nil
-	case "spawn PR worker":
+	case "spawn PR worker", "spawn review worker":
 		return fmt.Sprintf("pr-%d", d.Number), nil
 	}
 	return "", fmt.Errorf("not a spawn decision: %q", d.Action)
@@ -83,7 +84,7 @@ func (s *Spawner) Running() decide.Running {
 			r.Issues = append(r.Issues, d.Number)
 		case "spawn stack worker":
 			r.Stacks = append(r.Stacks, d.Number)
-		case "spawn PR worker":
+		case "spawn PR worker", "spawn review worker":
 			r.PRs = append(r.PRs, d.Number)
 		}
 	}
@@ -162,8 +163,9 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			if serr := s.ship(context.Background(), dir, path, d.Number, prompt, log); serr != nil {
 				fmt.Fprintf(log, "ratchet: %v\n", serr)
 				werr = serr
-			} else {
-				s.post(dir, d.Number, prompt.Numbers, log)
+			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, log); prompt.NeedsReview && !reviewed {
+				werr = errors.New("no review posted")
+				fmt.Fprintf(log, "ratchet: %v\n", werr)
 			}
 		}
 		if cmd.ProcessState != nil {
@@ -281,21 +283,29 @@ func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log
 	s.finish(k, &f)
 }
 
-func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
+func (s *Spawner) post(dir string, n int, given []int, log io.Writer) bool {
 	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return
+		return false
 	}
 	if err != nil {
 		fmt.Fprintf(log, "ratchet: %v\n", err)
-		return
+		return false
 	}
 	o, err := ParseOutput(data, given)
 	if err != nil {
 		fmt.Fprintf(log, "ratchet: out.json: %v\n", err)
-		return
+		return false
 	}
 	ctx := context.Background()
+	reviewed := false
+	if o.Review != nil {
+		if err := s.poster.CreateReview(ctx, n, o.Review.Event, o.Review.Body, o.Review.Comments); err != nil {
+			fmt.Fprintf(log, "ratchet: review on #%d: %v\n", n, err)
+		} else {
+			reviewed = true
+		}
+	}
 	if o.IssueBody != "" {
 		if err := s.poster.EditIssueBody(ctx, n, o.IssueBody); err != nil {
 			fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
@@ -337,6 +347,7 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
 		}
 	}
+	return reviewed
 }
 
 func proposalBody(subs []decide.Proposed, marker string) string {

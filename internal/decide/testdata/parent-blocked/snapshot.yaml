@@ -4,12 +4,14 @@ trusted: [owner]
 issues:
   - number: 1
     author: owner
+    ready: true
     blocked_by: [3]
     sub_issues:
       - number: 2
         state: open
   - number: 2
     author: owner
+    ready: true
     comments:
       - id: 20
         author: owner

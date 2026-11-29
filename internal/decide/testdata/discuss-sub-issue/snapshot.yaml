@@ -21,6 +21,7 @@ issues:
         state: open
   - number: 4
     author: owner
+    ready: true
     comments:
       - id: 40
         author: owner

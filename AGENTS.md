@@ -30,12 +30,12 @@ comment, a review request or an issue. The coordinator's report to the caller
 is a record, never the place to ask. If the caller has to ask about something
 in the session, that is a gap in Ratchet or this file: open an issue.
 
-The owner signs off an agent-opened issue by adding the `ready` label; until
-then it awaits sign-off. When a worker proposes splitting an issue into
-sub-issues, the proposal is posted as a comment and the sub-issues are only
-created once the owner approves the proposal by adding `ready` to that issue.
-Agents never add `ready` themselves. The owner answers agent questions with
-ordinary comments.
+The owner signs off every issue by adding the `ready` label; until then it
+awaits sign-off while agents discuss the solution in comments. When a worker
+proposes splitting an issue into sub-issues, the proposal is posted as a
+comment and the sub-issues are only created once the owner approves the
+proposal by adding `ready` to that issue. Agents never add `ready` themselves.
+The owner answers agent questions with ordinary comments.
 
 ## On session start
 

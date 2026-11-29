@@ -7,7 +7,7 @@ flowchart TD
     issue2 -->|yes| issue1
     issue2 -->|no| issue0
     issue3("skip(#quot;waiting on answer#quot;)")
-    issue4{"s.last(i.Comments).Author == s.Bot"}
+    issue4{"s.unanswered(i)"}
     issue4 -->|yes| issue3
     issue4 -->|no| issue2
     issue5("s.discuss(r, i, skip(#quot;awaiting sign-off#quot;))")
@@ -79,9 +79,14 @@ flowchart TD
     discuss4{"!s.trusted(c.Author)"}
     discuss4 -->|yes| discuss3
     discuss4 -->|no| discuss2
-    discuss5["c := s.last(i.Comments)"]
+    discuss5["c.Author = i.Author"]
     discuss5 --> discuss4
-    discuss_start --> discuss5
+    discuss6{"c.Author == #quot;#quot; #amp;#amp; s.awaitingSignOff(i)"}
+    discuss6 -->|yes| discuss5
+    discuss6 -->|no| discuss4
+    discuss7["c := s.last(i.Comments)"]
+    discuss7 --> discuss6
+    discuss_start --> discuss7
   end
   subgraph parent
     parent_start([parent])

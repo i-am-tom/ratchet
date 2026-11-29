@@ -14,6 +14,7 @@ issues:
     prs: [10]
   - number: 3
     author: owner
+    ready: true
   - number: 4
     author: owner
     sub_issues:
@@ -21,6 +22,7 @@ issues:
         state: open
   - number: 5
     author: owner
+    ready: true
 running:
   issues: [4]
   prs: [10]

@@ -7,8 +7,10 @@ issues:
     blocked_by: [2]
   - number: 3
     author: friend
+    ready: true
   - number: 4
     author: ratchet-bot
     ready: true
   - number: 5
     author: owner
+    ready: true

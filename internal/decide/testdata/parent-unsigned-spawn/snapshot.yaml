@@ -9,6 +9,7 @@ issues:
         state: open
   - number: 2
     author: owner
+    ready: true
   - number: 3
     author: ratchet-bot
     ready: true
@@ -17,3 +18,4 @@ issues:
         state: open
   - number: 4
     author: owner
+    ready: true

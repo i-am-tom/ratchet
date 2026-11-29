@@ -81,6 +81,7 @@ type Issue struct {
 	PRs       []int      `yaml:"prs"`
 	BlockedBy []int      `yaml:"blocked_by"`
 	Ready     bool       `yaml:"ready"`
+	ReadyAt   time.Time  `yaml:"ready_at"`
 }
 
 type SubIssue struct {
@@ -332,7 +333,7 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 	switch {
 	case s.awaitingSignOff(i):
 		return s.discuss(r, i, skip("awaiting sign-off"))
-	case s.last(i.Comments).Author == s.Bot:
+	case s.unanswered(i):
 		return skip("waiting on answer")
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
@@ -341,7 +342,11 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 }
 
 func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
-	switch c := s.last(i.Comments); {
+	c := s.last(i.Comments)
+	if c.Author == "" && s.awaitingSignOff(i) {
+		c.Author = i.Author
+	}
+	switch {
 	case !s.trusted(c.Author):
 		return d
 	case slices.Contains(r.Issues, i.Number):
@@ -351,7 +356,12 @@ func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 }
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {
-	return i.Author == s.Bot && !i.Ready
+	return !i.Ready
+}
+
+func (s Snapshot) unanswered(i Issue) bool {
+	c := s.last(i.Comments)
+	return c.Author == s.Bot && c.At.After(i.ReadyAt)
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {

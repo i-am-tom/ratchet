@@ -1,7 +1,5 @@
 package decide
 
-import "regexp"
-
 var reasons = map[string]bool{
 	"awaiting sign-off":                        true,
 	"sub-issues awaiting sign-off":             true,
@@ -32,12 +30,6 @@ var reasons = map[string]bool{
 	"waiting for #N to retarget":               false,
 }
 
-var refs = regexp.MustCompile(`#\d+(, #\d+)*`)
-
-func reason(d Decision) string {
-	return refs.ReplaceAllString(d.Detail, "#N")
-}
-
 func Idle(s Snapshot, r Running, ds []Decision) bool {
 	if len(r.Issues)+len(r.PRs)+len(r.Stacks) > 0 {
 		return false
@@ -48,7 +40,7 @@ func Idle(s Snapshot, r Running, ds []Decision) bool {
 		}
 	}
 	for _, d := range ds {
-		if d.Action != "skip" || !reasons[reason(d)] {
+		if d.Action != Skip || !reasons[d.Reason] {
 			return false
 		}
 	}

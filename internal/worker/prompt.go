@@ -35,9 +35,8 @@ type Layer struct {
 
 func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prompted, error) {
 	return func(ctx context.Context, d decide.Decision) (Prompted, error) {
-		kind, ok := strings.CutPrefix(d.Action, "spawn ")
-		kind, ok2 := strings.CutSuffix(kind, " worker")
-		if !ok || !ok2 {
+		kind := d.Action.Worker()
+		if kind == "" {
 			return Prompted{}, fmt.Errorf("not a spawn decision: %q", d.Action)
 		}
 		data := struct {
@@ -50,8 +49,8 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			decide.Decision
 		}{Repo: repo, Decision: d}
 		p := Prompted{Numbers: []int{d.Number}}
-		switch kind {
-		case "issue", "discussion", "stack":
+		switch d.Action {
+		case decide.SpawnIssue, decide.SpawnDiscussion, decide.SpawnStack:
 			ic, err := f.IssueContext(ctx, d.Number, d.LastComment)
 			if err != nil {
 				return Prompted{}, err
@@ -61,12 +60,12 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			for _, sub := range ic.SubIssues {
 				p.Numbers = append(p.Numbers, sub.Number)
 			}
-			if kind == "issue" {
+			if d.Action == decide.SpawnIssue {
 				p.Spec = Spec{Branch: fmt.Sprintf("claude/issue-%d-%s", d.Number, slug(ic.Title))}
 			}
-			if kind == "stack" {
+			if d.Action == decide.SpawnStack {
 				p.Adopt = d.Adopt
-				for _, n := range numbers(d.Detail) {
+				for _, n := range d.Layers {
 					l := Layer{Number: n}
 					for _, sub := range ic.SubIssues {
 						if sub.Number == n {
@@ -84,7 +83,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 					p.Layers = append(p.Layers, l)
 				}
 			}
-		case "PR":
+		case decide.SpawnPR:
 			pc, err := f.PRContext(ctx, d.Number, d.LastComment)
 			if err != nil {
 				return Prompted{}, err
@@ -101,7 +100,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 				err := templates.ExecuteTemplate(&b, "rebase.tmpl", data)
 				return b.String(), err
 			}
-		case "review":
+		case decide.SpawnReview:
 			pc, err := f.PRContext(ctx, d.Number, d.LastComment)
 			if err != nil {
 				return Prompted{}, err
@@ -114,22 +113,11 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 		p.Render = func(conflicts []string) (string, error) {
 			data.Conflicts = conflicts
 			var b strings.Builder
-			err := templates.ExecuteTemplate(&b, strings.ToLower(kind)+".tmpl", data)
+			err := templates.ExecuteTemplate(&b, kind+".tmpl", data)
 			return b.String(), err
 		}
 		return p, nil
 	}
-}
-
-func numbers(detail string) []int {
-	var ns []int
-	for _, field := range strings.Split(detail, ",") {
-		var n int
-		if _, err := fmt.Sscanf(strings.TrimSpace(field), "#%d", &n); err == nil {
-			ns = append(ns, n)
-		}
-	}
-	return ns
 }
 
 func slug(title string) string {

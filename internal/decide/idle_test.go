@@ -6,43 +6,46 @@ import (
 )
 
 func TestIdleReasons(t *testing.T) {
-	for detail, want := range map[string]bool{
-		"awaiting sign-off":                        true,
-		"sub-issues awaiting sign-off":             true,
-		"sub-issues awaiting approval":             true,
-		"waiting on answer":                        true,
-		"blocked by #3":                            true,
-		"awaiting review":                          true,
-		"sub-issues in review":                     true,
-		"untrusted author":                         true,
-		"has PR #10":                               true,
-		"part of #1":                               true,
-		"waiting for #2 to merge":                  true,
-		"worker failed":                            true,
-		"base branch is red":                       true,
-		"worker running":                           false,
-		"waiting for a worker slot":                false,
-		"worker running on #4, #10":                false,
-		"stack worker running":                     false,
-		"stack worker running on #1":               false,
-		"stack busy (#2)":                          false,
-		"approved, worker running":                 false,
-		"approved, stack worker running on #1":     false,
-		"approved, stack busy (#2)":                false,
-		"approved, waiting for CI":                 false,
-		"approved, waiting for CI on the new base": false,
-		"approved, waiting for mergeability":       false,
-		"waiting for #2 to retarget":               false,
-		"something new":                            false,
+	for _, c := range []struct {
+		d    Decision
+		want bool
+	}{
+		{skip("awaiting sign-off"), true},
+		{skip("sub-issues awaiting sign-off"), true},
+		{skip("sub-issues awaiting approval"), true},
+		{skip("waiting on answer"), true},
+		{skip("blocked by #N", 3), true},
+		{skip("awaiting review"), true},
+		{skip("sub-issues in review"), true},
+		{skip("untrusted author"), true},
+		{skip("has PR #N", 10), true},
+		{skip("part of #N", 1), true},
+		{skip("waiting for #N to merge", 2), true},
+		{skip("worker failed"), true},
+		{skip("base branch is red"), true},
+		{skip("worker running"), false},
+		{skip("waiting for a worker slot"), false},
+		{skip("worker running on #N", 4, 10), false},
+		{skip("stack worker running"), false},
+		{skip("stack worker running on #N", 1), false},
+		{skip("stack busy (#N)", 2), false},
+		{skip("approved, worker running"), false},
+		{skip("approved, stack worker running on #N", 1), false},
+		{skip("approved, stack busy (#N)", 2), false},
+		{skip("approved, waiting for CI"), false},
+		{skip("approved, waiting for CI on the new base"), false},
+		{skip("approved, waiting for mergeability"), false},
+		{skip("waiting for #N to retarget", 2), false},
+		{skip("something new"), false},
 	} {
-		if got := Idle(Snapshot{}, Running{}, []Decision{skip(detail)}); got != want {
-			t.Errorf("Idle(skip: %s) = %v, want %v", detail, got, want)
+		if got := Idle(Snapshot{}, Running{}, []Decision{c.d}); got != c.want {
+			t.Errorf("Idle(skip: %s) = %v, want %v", c.d.Reason, got, c.want)
 		}
 	}
 }
 
 func TestIdle(t *testing.T) {
-	waiting := []Decision{skip("awaiting review"), skip("part of #1")}
+	waiting := []Decision{skip("awaiting review"), skip("part of #N", 1)}
 	for name, c := range map[string]struct {
 		snap Snapshot
 		r    Running
@@ -75,8 +78,8 @@ func TestEveryGoldenSkipIsClassified(t *testing.T) {
 	for _, snap := range snaps {
 		c := load(t, filepath.Dir(snap))
 		for _, d := range Decide(c.Snapshot, c.Running) {
-			if _, ok := reasons[reason(d)]; d.Action == "skip" && !ok {
-				t.Errorf("%s: %q is not classified in reasons", snap, d.Detail)
+			if _, ok := reasons[d.Reason]; d.Action == Skip && !ok {
+				t.Errorf("%s: %q is not classified in reasons", snap, d.Reason)
 			}
 		}
 	}

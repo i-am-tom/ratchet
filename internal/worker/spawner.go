@@ -64,11 +64,11 @@ func New(w Worktrees, command []string, maxParallel int, prompt func(context.Con
 
 func key(d decide.Decision) (string, error) {
 	switch d.Action {
-	case "spawn issue worker", "spawn discussion worker":
+	case decide.SpawnIssue, decide.SpawnDiscussion:
 		return fmt.Sprintf("issue-%d", d.Number), nil
-	case "spawn stack worker":
+	case decide.SpawnStack:
 		return fmt.Sprintf("stack-%d", d.Number), nil
-	case "spawn PR worker", "spawn review worker":
+	case decide.SpawnPR, decide.SpawnReview:
 		return fmt.Sprintf("pr-%d", d.Number), nil
 	}
 	return "", fmt.Errorf("not a spawn decision: %q", d.Action)
@@ -80,11 +80,11 @@ func (s *Spawner) Running() decide.Running {
 	r := decide.Running{Limit: s.maxParallel}
 	for _, d := range s.running {
 		switch d.Action {
-		case "spawn issue worker", "spawn discussion worker":
+		case decide.SpawnIssue, decide.SpawnDiscussion:
 			r.Issues = append(r.Issues, d.Number)
-		case "spawn stack worker":
+		case decide.SpawnStack:
 			r.Stacks = append(r.Stacks, d.Number)
-		case "spawn PR worker", "spawn review worker":
+		case decide.SpawnPR, decide.SpawnReview:
 			r.PRs = append(r.PRs, d.Number)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/i-am-tom/ratchet/internal/decide"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -25,6 +26,7 @@ type Config struct {
 	Forward       bool
 	ForwardUser   string
 	WebhookSecret string
+	Tasks         []decide.Task
 }
 
 type file struct {
@@ -38,6 +40,7 @@ type file struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
 	} `yaml:"worker"`
+	Tasks []decide.Task `yaml:"tasks"`
 }
 
 func Load(path string) (*Config, error) {
@@ -70,6 +73,14 @@ func Load(path string) (*Config, error) {
 	if f.Forward && f.ForwardUser == "" {
 		return nil, errors.New("forward: forward_user missing")
 	}
+	for k, t := range f.Tasks {
+		if t.Title == "" {
+			return nil, fmt.Errorf("tasks[%d]: title missing", k)
+		}
+		if t.Every != "day" && t.Every != "week" && t.Every != "month" {
+			return nil, fmt.Errorf("tasks[%d]: every must be day, week or month, not %q", k, t.Every)
+		}
+	}
 
 	c := &Config{
 		Repo:          f.Repo,
@@ -81,6 +92,7 @@ func Load(path string) (*Config, error) {
 		Forward:       f.Forward,
 		ForwardUser:   f.ForwardUser,
 		WebhookSecret: secret,
+		Tasks:         f.Tasks,
 	}
 	if c.Listen == "" {
 		c.Listen = ":8080"

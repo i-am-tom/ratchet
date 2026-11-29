@@ -24,6 +24,32 @@ func snapshot(t *testing.T, files ...string) (decide.Snapshot, []string) {
 	return s, (*bodies)[1:]
 }
 
+func TestSnapshotTasks(t *testing.T) {
+	c := cfg()
+	c.Tasks = []decide.Task{{Title: "Audit the docs", Every: "month"}}
+	srv, bodies := serve(t, "viewer.json", "task_issues.json", "issues_none.json", "prs_none.json", "merged_none.json")
+	cl, err := New(context.Background(), srv.URL, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := cl.Snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"GET /repos/acme/widgets/issues?state=all&creator=intern-beef&since=", "per_page=100&page=1"} {
+		if !strings.Contains((*bodies)[1], part) {
+			t.Errorf("titles request missing %q: %s", part, (*bodies)[1])
+		}
+	}
+	// The PR entry is filtered out; only real issues count.
+	if want := []string{"Audit the docs (2026-11)"}; !reflect.DeepEqual(s.TaskTitles, want) {
+		t.Errorf("TaskTitles = %v, want %v", s.TaskTitles, want)
+	}
+	if !reflect.DeepEqual(s.Tasks, c.Tasks) || s.Now.IsZero() {
+		t.Errorf("Tasks = %v, Now = %v", s.Tasks, s.Now)
+	}
+}
+
 func TestSnapshotIssues(t *testing.T) {
 	s, bodies := snapshot(t, "issues_1.json", "issues_2.json", "prs_none.json", "merged_none.json")
 
@@ -60,6 +86,7 @@ func TestSnapshotIssues(t *testing.T) {
 			},
 		},
 	}
+	s.Now = time.Time{} // stamped with time.Now
 	if !reflect.DeepEqual(s, want) {
 		t.Errorf("got:\n%+v\nwant:\n%+v", s, want)
 	}

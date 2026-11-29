@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/i-am-tom/ratchet/internal/decide"
 )
 
 func TestLoad(t *testing.T) {
@@ -44,6 +46,18 @@ func TestLoad(t *testing.T) {
 			Listen:        ":8080",
 			WebhookSecret: "hook",
 		}},
+		"tasks.yaml": {want: &Config{
+			Repo:          "a/b",
+			Token:         "secret",
+			Worker:        Worker{Command: []string{"claude"}, MaxParallel: 4},
+			Listen:        ":8080",
+			WebhookSecret: "hook",
+			Tasks: []decide.Task{
+				{Title: "Audit the docs", Body: "Check the documentation for drift.", Every: "month"},
+				{Title: "Hunt a bug", Every: "day"},
+			},
+		}},
+		"bad_task.yaml":             {err: `tasks[0]: every must be day, week or month, not "fortnight"`},
 		"missing_forward_user.yaml": {err: "forward: forward_user missing"},
 		"missing_repo.yaml":         {err: "repo: missing"},
 		"bad_repo.yaml":             {err: `repo: "ratchet" is not owner/name`},

@@ -113,6 +113,9 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 			}
 		}
 	}()
+	if len(cfg.Tasks) > 0 {
+		go tick(ctx, events)
+	}
 	fmt.Fprintln(stdout, banner())
 	refresh := loop.Terminal(stdout)
 	loop.Run(ctx, func(ctx context.Context) (bool, error) {
@@ -123,6 +126,23 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 	}, events, *untilIdle, stderr)
 	drain(s, events, stderr)
 	return 0
+}
+
+// tick nudges the loop just after each UTC midnight, when a scheduled task
+// can become due without any webhook arriving.
+func tick(ctx context.Context, events chan<- struct{}) {
+	for {
+		next := time.Now().Truncate(24 * time.Hour).Add(24*time.Hour + time.Minute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Until(next)):
+			select {
+			case events <- struct{}{}:
+			default:
+			}
+		}
+	}
 }
 
 func banner() string {

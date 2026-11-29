@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 	"github.com/i-am-tom/ratchet/internal/worker"
@@ -154,6 +155,34 @@ func (c *Client) EnsureBodyCloses(ctx context.Context, head string, n int) error
 	}
 	body := strings.TrimSpace(prs[0].Body + "\n\n" + closes)
 	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", prs[0].Number), map[string]string{"body": body})
+}
+
+// recentTitles lists the titles of issues the bot opened or updated since t,
+// whether open or closed.
+func (c *Client) recentTitles(ctx context.Context, t time.Time) ([]string, error) {
+	var titles []string
+	for page := 1; ; page++ {
+		path := fmt.Sprintf("/issues?state=all&creator=%s&since=%s&per_page=100&page=%d", c.Bot, t.Format(time.RFC3339), page)
+		b, err := c.send(ctx, http.MethodGet, path, "application/vnd.github+json", nil)
+		if err != nil {
+			return nil, err
+		}
+		var issues []struct {
+			Title       string    `json:"title"`
+			PullRequest *struct{} `json:"pull_request"`
+		}
+		if err := json.Unmarshal(b, &issues); err != nil {
+			return nil, err
+		}
+		for _, i := range issues {
+			if i.PullRequest == nil {
+				titles = append(titles, i.Title)
+			}
+		}
+		if len(issues) < 100 {
+			return titles, nil
+		}
+	}
 }
 
 func (c *Client) OpenIssue(ctx context.Context, title, body string) error {

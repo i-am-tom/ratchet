@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 	"github.com/shurcooL/githubv4"
@@ -52,7 +53,16 @@ type pageInfo struct {
 }
 
 func (c *Client) Snapshot(ctx context.Context) (decide.Snapshot, error) {
-	s := decide.Snapshot{Bot: c.Bot, Trusted: c.Trusted}
+	s := decide.Snapshot{Bot: c.Bot, Trusted: c.Trusted, Tasks: c.tasks, Now: time.Now().UTC()}
+	if len(c.tasks) > 0 {
+		// 31 days covers the longest task period (a month), so every issue
+		// opened for a task in the current period is in this list.
+		titles, err := c.recentTitles(ctx, s.Now.AddDate(0, 0, -31))
+		if err != nil {
+			return s, err
+		}
+		s.TaskTitles = titles
+	}
 	var q struct {
 		Repository struct {
 			Issues struct {

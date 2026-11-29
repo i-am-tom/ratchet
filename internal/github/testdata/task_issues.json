@@ -1,0 +1,4 @@
+[
+  {"number": 30, "title": "Audit the docs (2026-11)", "state": "closed"},
+  {"number": 31, "title": "Audit the docs (2026-11): fix typos", "state": "closed", "pull_request": {"url": "https://api.github.com/repos/acme/widgets/pulls/31"}}
+]

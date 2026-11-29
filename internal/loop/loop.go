@@ -145,6 +145,9 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 	case decide.Retarget:
 		return a.Retarget(ctx, d.Number, d.Detail)
 	case decide.OpenIssue:
+		if d.Kind == "task" {
+			return a.OpenIssue(ctx, d.Ref, d.Body)
+		}
 		title := decide.BaseIssueTitle(d.Ref, d.Detail)
 		body := fmt.Sprintf("CI is red on `%s`, so every PR based on it fails the same checks. PRs whose only problem is a failure shared with `%s` are skipped until this is fixed.", d.Ref, d.Ref)
 		return a.OpenIssue(ctx, title, body)

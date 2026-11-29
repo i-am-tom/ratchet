@@ -134,6 +134,10 @@ func (c *Client) CreatePR(ctx context.Context, head, base, title, body string) e
 	})
 }
 
+func (c *Client) EditPRBody(ctx context.Context, n int, body string) error {
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/pulls/%d", n), map[string]string{"body": body + c.footer})
+}
+
 func (c *Client) EnsureBodyCloses(ctx context.Context, head string, n int) error {
 	b, err := c.send(ctx, http.MethodGet, "/pulls?head="+c.owner+":"+head, "application/vnd.github+json", nil)
 	if err != nil {

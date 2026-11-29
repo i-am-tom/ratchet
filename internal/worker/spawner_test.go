@@ -34,6 +34,7 @@ type poster struct {
 	edits     []string
 	unready   []string
 	prs       []string
+	prEdits   []string
 	closes    []string
 	reviews   []string
 	reviewErr error
@@ -94,6 +95,19 @@ func (p *poster) opened() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.prs
+}
+
+func (p *poster) EditPRBody(_ context.Context, n int, body string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.prEdits = append(p.prEdits, fmt.Sprintf("#%d: %s", n, body))
+	return nil
+}
+
+func (p *poster) prBodies() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.prEdits
 }
 
 func (p *poster) EnsureBodyCloses(_ context.Context, head string, n int) error {
@@ -400,6 +414,21 @@ func TestShipCommitsPushesAndOpensPR(t *testing.T) {
 	}
 }
 
+func TestShipOpensPRWithWorkerBody(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; touch new.go; mkdir -p .ratchet; printf '%s' '{"pr_body":"Adds the thing because we need it."}' > .ratchet/out.json; echo 'Add the thing'`
+	s := New(w, []string{"sh", "-c", script}, 2, issuePrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Adds the thing because we need it.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
 func TestShipResumedBranchWithoutNewChanges(t *testing.T) {
 	w, head := setup(t)
 	up := upstreamOf(w)
@@ -485,6 +514,36 @@ func TestShipPushesRebasedPRBranch(t *testing.T) {
 	}
 	if len(p.opened()) != 0 {
 		t.Errorf("prs = %v", p.opened())
+	}
+	if len(p.prBodies()) != 0 {
+		t.Errorf("pr edits = %v", p.prBodies())
+	}
+}
+
+func TestShipEditsPRBody(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number, 7},
+			Spec:    Spec{Head: "feat", Base: "main"},
+			Title:   "Fix the thing",
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"pr_body":"A fresh description."}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, 2, prPrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"#12: A fresh description.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.prBodies(), want) {
+		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
 	}
 }
 

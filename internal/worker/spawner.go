@@ -29,6 +29,7 @@ type Poster interface {
 	EditIssueBody(ctx context.Context, n int, body string) error
 	RemoveReady(ctx context.Context, n int) error
 	CreatePR(ctx context.Context, head, base, title, body string) error
+	EditPRBody(ctx context.Context, n int, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
 }
 
@@ -379,9 +380,19 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 			if err := s.rebaseStack(ctx, dir, p, log); err != nil {
 				return err
 			}
-			return s.worktrees.gh(ctx, dir, "stack", "push")
+			if err := s.worktrees.gh(ctx, dir, "stack", "push"); err != nil {
+				return err
+			}
+		} else if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {
+			return err
 		}
-		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
+		if body := prBody(dir, p.Numbers); body != "" {
+			for _, m := range p.Numbers[1:] {
+				body += fmt.Sprintf("\n\nCloses #%d", m)
+			}
+			return s.poster.EditPRBody(ctx, n, body)
+		}
+		return nil
 	}
 	if !committed && !s.resumed(ctx, dir) {
 		return nil
@@ -389,7 +400,23 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	if err := git(ctx, dir, "push", "--force-with-lease", "-u", "origin", p.Spec.Branch); err != nil {
 		return err
 	}
-	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), fmt.Sprintf("Closes #%d", n))
+	body := fmt.Sprintf("Closes #%d", n)
+	if b := prBody(dir, p.Numbers); b != "" {
+		body = b + "\n\n" + body
+	}
+	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), body)
+}
+
+func prBody(dir string, given []int) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
+	if err != nil {
+		return ""
+	}
+	o, err := ParseOutput(data, given)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(o.PRBody)
 }
 
 func (s *Spawner) resumed(ctx context.Context, dir string) bool {

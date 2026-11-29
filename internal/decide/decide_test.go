@@ -42,7 +42,7 @@ func TestStackWorkerAdoptsSubIssueBranches(t *testing.T) {
 		PRs: []PR{{Number: 10, Author: "owner", Head: "claude/issue-2-first", Base: "main"}},
 	}
 	d := Decide(s, Running{})[0]
-	if d.Action != "spawn stack worker" || d.Detail != "#3" || !reflect.DeepEqual(d.Adopt, []string{"claude/issue-2-first"}) {
+	if d.Action != SpawnStack || d.Detail != "#3" || !reflect.DeepEqual(d.Layers, []int{3}) || !reflect.DeepEqual(d.Adopt, []string{"claude/issue-2-first"}) {
 		t.Errorf("decision = %+v", d)
 	}
 }

@@ -1,7 +1,7 @@
 flowchart TD
   subgraph issue
     issue_start([issue])
-    issue0("Decision{Action: #quot;spawn issue worker#quot;}")
+    issue0("Decision{Action: SpawnIssue}")
     issue1("skip(#quot;worker running#quot;)")
     issue2{"slices.Contains(r.Issues, i.Number)"}
     issue2 -->|yes| issue1
@@ -14,7 +14,7 @@ flowchart TD
     issue6{"s.awaitingSignOff(i)"}
     issue6 -->|yes| issue5
     issue6 -->|no| issue4
-    issue7("Decision{Action: #quot;create sub-issues#quot;, Detail: strings.Join(titles, #quot;, #quot;), SubIssues: subs}")
+    issue7("Decision{Action: CreateSubIssues, Detail: strings.Join(titles, #quot;, #quot;), SubIssues: subs}")
     issue8["for k, sub := range subs { }"]
     issue8 --> issue7
     issue9["titles := make([]string, len(subs))"]
@@ -32,7 +32,7 @@ flowchart TD
     issue14 -->|no| issue6
     issue15["subs := s.proposal(i)"]
     issue15 --> issue14
-    issue16("s.discuss(r, i, skip(fmt.Sprintf(#quot;blocked by #%d#quot;, i.BlockedBy[0])))")
+    issue16("s.discuss(r, i, skip(#quot;blocked by #N#quot;, i.BlockedBy[0]))")
     issue17{"len(i.BlockedBy) #gt; 0"}
     issue17 -->|yes| issue16
     issue17 -->|no| issue15
@@ -40,7 +40,7 @@ flowchart TD
     issue19{"!s.trusted(i.Author) #amp;#amp; i.Author != s.Bot"}
     issue19 -->|yes| issue18
     issue19 -->|no| issue17
-    issue20("skip(fmt.Sprintf(#quot;has PR #%d#quot;, i.PRs[0]))")
+    issue20("skip(#quot;has PR #N#quot;, i.PRs[0])")
     issue21{"len(i.PRs) #gt; 0"}
     issue21 -->|yes| issue20
     issue21 -->|no| issue19
@@ -50,17 +50,17 @@ flowchart TD
     issue23 -->|no| issue21
     issue24("s.discuss(r, i, d)")
     issue25("d")
-    issue26{"len(i.PRs) #gt; 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == #quot;spawn stack worker#quot; #amp;#amp; !s.awaitingSignOff(i)"}
+    issue26{"len(i.PRs) #gt; 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == SpawnStack #amp;#amp; !s.awaitingSignOff(i)"}
     issue26 -->|yes| issue25
     issue26 -->|no| issue24
-    issue27["d := skip(fmt.Sprintf(#quot;part of #%d#quot;, p))"]
+    issue27["d := skip(#quot;part of #N#quot;, p)"]
     issue27 --> issue26
     issue28{"p != 0"}
     issue28 -->|yes| issue27
     issue28 -->|no| issue23
     issue29["p := s.parentOf(i.Number)"]
     issue29 --> issue28
-    issue30("skip(fmt.Sprintf(#quot;closed by #%d#quot;, p))")
+    issue30("skip(#quot;closed by #N#quot;, p)")
     issue31{"p != 0"}
     issue31 -->|yes| issue30
     issue31 -->|no| issue29
@@ -70,7 +70,7 @@ flowchart TD
   end
   subgraph discuss
     discuss_start([discuss])
-    discuss0("Decision{Action: #quot;spawn discussion worker#quot;}")
+    discuss0("Decision{Action: SpawnDiscussion}")
     discuss1("skip(#quot;worker running#quot;)")
     discuss2{"slices.Contains(r.Issues, i.Number)"}
     discuss2 -->|yes| discuss1
@@ -90,7 +90,7 @@ flowchart TD
   end
   subgraph parent
     parent_start([parent])
-    parent0("Decision{Action: #quot;spawn stack worker#quot;, Detail: strings.Join(todo, #quot;, #quot;), Adopt: adopt}")
+    parent0("Decision{Action: SpawnStack, Detail: Refs(todo), Layers: todo, Adopt: adopt}")
     parent1("s.discuss(r, i, skip(#quot;sub-issues awaiting sign-off#quot;))")
     parent2{"len(todo) == 0"}
     parent2 -->|yes| parent1
@@ -99,7 +99,7 @@ flowchart TD
     parent4{"len(todo) == 0 #amp;#amp; len(unsigned) == 0"}
     parent4 -->|yes| parent3
     parent4 -->|no| parent2
-    parent5("skip(#quot;worker running on #quot; + strings.Join(busy, #quot;, #quot;))")
+    parent5("skip(#quot;worker running on #N#quot;, busy...)")
     parent6{"len(busy) #gt; 0"}
     parent6 -->|yes| parent5
     parent6 -->|no| parent4
@@ -107,7 +107,7 @@ flowchart TD
     parent8{"slices.Contains(r.Stacks, i.Number)"}
     parent8 -->|yes| parent7
     parent8 -->|no| parent6
-    parent9("Decision{Action: #quot;close parent#quot;, Detail: strings.Join(all, #quot;, #quot;)}")
+    parent9("Decision{Action: CloseParent, Detail: Refs(all)}")
     parent10{"len(open) == 0"}
     parent10 -->|yes| parent9
     parent10 -->|no| parent8
@@ -117,36 +117,38 @@ flowchart TD
     parent12 -->|no| parent10
     parent13["for _, sub := range i.SubIssues { }"]
     parent13 --> parent12
-    parent14["busy = append(busy, fmt.Sprintf(#quot;#%d#quot;, i.Number))"]
+    parent14["busy = append(busy, i.Number)"]
     parent14 --> parent13
     parent15{"slices.Contains(r.Issues, i.Number)"}
     parent15 -->|yes| parent14
     parent15 -->|no| parent13
-    parent16["var all, open, todo, unsigned, busy, adopt []string"]
+    parent16["var adopt []string"]
     parent16 --> parent15
-    parent_start --> parent16
+    parent17["var all, open, todo, unsigned, busy []int"]
+    parent17 --> parent16
+    parent_start --> parent17
   end
   subgraph pr
     pr_start([pr])
     pr0("skip(#quot;awaiting review#quot;)")
-    pr1("Decision{Action: #quot;spawn review worker#quot;}")
+    pr1("Decision{Action: SpawnReview}")
     pr2{"p.CI == #quot;success#quot; #amp;#amp; !s.reviewedByBot(p)"}
     pr2 -->|yes| pr1
     pr2 -->|no| pr0
-    pr3("Decision{Action: #quot;mark ready#quot;}")
+    pr3("Decision{Action: MarkReady}")
     pr4{"p.Draft #amp;#amp; p.CI == #quot;success#quot;"}
     pr4 -->|yes| pr3
     pr4 -->|no| pr2
-    pr5("Decision{Action: #quot;merge#quot;}")
-    pr6("Decision{Action: #quot;merge stacked#quot;}")
+    pr5("Decision{Action: Merge}")
+    pr6("Decision{Action: MergeStacked}")
     pr7{"s.above(p) #gt;= 0"}
     pr7 -->|yes| pr6
     pr7 -->|no| pr5
-    pr8("Decision{Action: #quot;update branch#quot;}")
+    pr8("Decision{Action: UpdateBranch}")
     pr9{"p.Behind"}
     pr9 -->|yes| pr8
     pr9 -->|no| pr7
-    pr10("skip(fmt.Sprintf(#quot;waiting for #%d to merge#quot;, s.PRs[b].Number))")
+    pr10("skip(#quot;waiting for #N to merge#quot;, s.PRs[b].Number)")
     pr11{"b #gt;= 0"}
     pr11 -->|yes| pr10
     pr11 -->|no| pr9
@@ -167,7 +169,7 @@ flowchart TD
     pr19{"s.baseRed(p)"}
     pr19 -->|yes| pr18
     pr19 -->|no| pr17
-    pr20("Decision{Action: #quot;request re-review#quot;}")
+    pr20("Decision{Action: RequestReReview}")
     pr21{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
     pr21 -->|yes| pr20
     pr21 -->|no| pr19
@@ -179,14 +181,14 @@ flowchart TD
     pr25{"p.Mergeable == #quot;no#quot;"}
     pr25 -->|yes| pr24
     pr25 -->|no| pr23
-    pr26["d := Decision{Action: #quot;spawn PR worker#quot;, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
+    pr26["d := Decision{Action: SpawnPR, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
     pr26 --> pr25
     pr27{"len(why) #gt; 0"}
     pr27 -->|yes| pr26
     pr27 -->|no| pr22
     pr28["why := s.outstanding(p)"]
     pr28 --> pr27
-    pr29("Decision{Action: #quot;retarget#quot;, Detail: s.mergedBase(p)}")
+    pr29("Decision{Action: Retarget, Detail: s.mergedBase(p)}")
     pr30{"s.mergedBase(p) != #quot;#quot;"}
     pr30 -->|yes| pr29
     pr30 -->|no| pr28
@@ -194,7 +196,7 @@ flowchart TD
     pr32{"slices.Contains(r.PRs, p.Number)"}
     pr32 -->|yes| pr31
     pr32 -->|no| pr30
-    pr33("skip(fmt.Sprintf(#quot;stack worker running on #%d#quot;, n))")
+    pr33("skip(#quot;stack worker running on #N#quot;, n)")
     pr34{"n != 0"}
     pr34 -->|yes| pr33
     pr34 -->|no| pr32

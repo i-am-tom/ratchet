@@ -9,6 +9,7 @@ func TestIdleReasons(t *testing.T) {
 	for detail, want := range map[string]bool{
 		"awaiting sign-off":                        true,
 		"sub-issues awaiting sign-off":             true,
+		"sub-issues awaiting approval":             true,
 		"waiting on answer":                        true,
 		"blocked by #3":                            true,
 		"awaiting review":                          true,

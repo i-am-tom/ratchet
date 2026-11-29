@@ -5,6 +5,7 @@ import "regexp"
 var reasons = map[string]bool{
 	"awaiting sign-off":                        true,
 	"sub-issues awaiting sign-off":             true,
+	"sub-issues awaiting approval":             true,
 	"waiting on answer":                        true,
 	"blocked by #N":                            true,
 	"awaiting review":                          true,

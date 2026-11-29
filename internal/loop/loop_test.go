@@ -68,7 +68,7 @@ func (f *fake) Comment(_ context.Context, n int, body string) (int64, error) {
 }
 
 func (f *fake) OpenIssue(_ context.Context, title, body string) error {
-	return f.record("open issue " + title)
+	return f.record("open issue " + title + ": " + body)
 }
 
 func (f *fake) CreateSubIssue(_ context.Context, parent int, title, body string) (int, error) {
@@ -137,7 +137,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge stacked #15 fff",
 		"comment #16 The last worker here failed (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
 		"reported pr #16 42",
-		"open issue CI is failing on main: test",
+		"open issue CI is failing on main: test: CI is red on `main`, so every PR based on it fails the same checks. PRs whose only problem is a failure shared with `main` are skipped until this is fixed.",
 		"update branch #7 aaa",
 		"create sub-issue #17 One: A",
 		"create sub-issue #17 Two: B",
@@ -167,6 +167,19 @@ issue   #17       -             -     create sub-issues: One, Two               
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestPerformOpensTaskIssues(t *testing.T) {
+	f := &fake{}
+	ds := []decide.Decision{{Kind: "task", Ref: "Audit the docs (2026-11)", Action: "open issue", Body: "Check everything."}}
+	var out bytes.Buffer
+	if err := perform(context.Background(), f, f, snap, ds, &out); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"open issue Audit the docs (2026-11): Check everything."}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
 }
 

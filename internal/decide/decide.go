@@ -57,12 +57,15 @@ func (a Action) merges() bool {
 }
 
 type Snapshot struct {
-	Bot     string   `yaml:"bot"`
-	Trusted []string `yaml:"trusted"`
-	Default Branch   `yaml:"default"`
-	Issues  []Issue  `yaml:"issues"`
-	PRs     []PR     `yaml:"prs"`
-	Merged  []PR     `yaml:"merged"`
+	Bot        string    `yaml:"bot"`
+	Trusted    []string  `yaml:"trusted"`
+	Default    Branch    `yaml:"default"`
+	Issues     []Issue   `yaml:"issues"`
+	PRs        []PR      `yaml:"prs"`
+	Merged     []PR      `yaml:"merged"`
+	Now        time.Time `yaml:"now"`
+	Tasks      []Task    `yaml:"tasks"`
+	TaskTitles []string  `yaml:"task_titles"` // titles of recent issues opened by the bot, open or closed
 }
 
 type Branch struct {
@@ -152,6 +155,7 @@ type Decision struct {
 	Action      Action
 	Detail      string
 	Reason      string
+	Body        string
 	LastComment int64
 	State       string
 	Adopt       []string
@@ -187,6 +191,7 @@ func Decide(s Snapshot, r Running) []Decision {
 	if d, ok := s.redDefault(); ok {
 		ds = append(ds, d)
 	}
+	ds = append(ds, s.tasks()...)
 	for _, i := range s.Issues {
 		d := s.failed(r, "issue", i.Number, issue(s, r, i))
 		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID

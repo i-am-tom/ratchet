@@ -1,0 +1,5 @@
+repo: a/b
+worker:
+  command: [claude]
+tasks:
+  - tasks/fortnight.yaml

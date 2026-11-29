@@ -1,0 +1,6 @@
+repo: a/b
+worker:
+  command: [claude]
+tasks:
+  - tasks/audit.yaml
+  - tasks/hunt.yaml

@@ -35,6 +35,19 @@ forward: false             # Forward repository webhooks to the listener via
                            # `gh webhook forward`. Default: false.
 forward_user: you          # The gh account used to forward webhooks
                            # (required if forward is true).
+tasks:                     # Issues Ratchet opens on a schedule, one file per
+  - tasks/audit.yaml       # task; relative paths resolve against this file.
+                           # Default: [].
+```
+
+Each task file defines one issue:
+
+```yaml
+title: Audit the docs      # Title of the issue (required); the period is
+                           # appended, e.g. "Audit the docs (2026-01)".
+every: month               # day, week or month (required).
+body: |                    # Body of the issue. Default: "".
+  Check the documentation for drift against the code.
 ```
 
 Then run the loop:
@@ -63,6 +76,15 @@ The config path defaults to `ratchet.yaml`.
 - `RATCHET_WEBHOOK_SECRET` (required if the webhook listener is used): the
   secret webhook deliveries are verified against. Without it, the loop still
   runs, driven only by startup and worker exits.
+
+## Scheduled tasks
+
+Each task file listed under `tasks` becomes one issue per period (day, week or
+month), with the period stamped into the title. Before opening one, Ratchet
+checks GitHub for an issue it already opened with that title — open or
+closed — so a task issue is opened at most once per period, however often
+Ratchet restarts. Like any other issue, a task issue awaits sign-off before a
+worker picks it up.
 
 ## Webhooks
 

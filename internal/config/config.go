@@ -96,8 +96,13 @@ func Load(path string) (*Config, error) {
 		}
 		tasks = append(tasks, t)
 	}
-	if f.PRBody != "" && !filepath.IsAbs(f.PRBody) {
-		f.PRBody = filepath.Join(filepath.Dir(path), f.PRBody)
+	if f.PRBody != "" {
+		if !filepath.IsAbs(f.PRBody) {
+			f.PRBody = filepath.Join(filepath.Dir(path), f.PRBody)
+		}
+		if _, err := os.Stat(f.PRBody); err != nil {
+			return nil, fmt.Errorf("pr_body: %w", err)
+		}
 	}
 
 	c := &Config{

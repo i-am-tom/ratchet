@@ -14,41 +14,59 @@ flowchart TD
     issue6{"s.awaitingSignOff(i)"}
     issue6 -->|yes| issue5
     issue6 -->|no| issue4
-    issue7("s.discuss(r, i, skip(fmt.Sprintf(#quot;blocked by #%d#quot;, i.BlockedBy[0])))")
-    issue8{"len(i.BlockedBy) #gt; 0"}
-    issue8 -->|yes| issue7
-    issue8 -->|no| issue6
-    issue9("skip(#quot;untrusted author#quot;)")
-    issue10{"!s.trusted(i.Author) #amp;#amp; i.Author != s.Bot"}
-    issue10 -->|yes| issue9
-    issue10 -->|no| issue8
-    issue11("skip(fmt.Sprintf(#quot;has PR #%d#quot;, i.PRs[0]))")
-    issue12{"len(i.PRs) #gt; 0"}
-    issue12 -->|yes| issue11
-    issue12 -->|no| issue10
-    issue13("parent(s, r, i)")
-    issue14{"len(i.SubIssues) #gt; 0 #amp;#amp; len(i.BlockedBy) == 0"}
+    issue7("Decision{Action: #quot;create sub-issues#quot;, Detail: strings.Join(titles, #quot;, #quot;), SubIssues: subs}")
+    issue8["for k, sub := range subs { }"]
+    issue8 --> issue7
+    issue9["titles := make([]string, len(subs))"]
+    issue9 --> issue8
+    issue10("s.discuss(r, i, skip(#quot;sub-issues awaiting approval#quot;))")
+    issue11{"!i.Ready"}
+    issue11 -->|yes| issue10
+    issue11 -->|no| issue9
+    issue12("skip(#quot;worker running#quot;)")
+    issue13{"slices.Contains(r.Issues, i.Number)"}
+    issue13 -->|yes| issue12
+    issue13 -->|no| issue11
+    issue14{"len(subs) #gt; 0"}
     issue14 -->|yes| issue13
-    issue14 -->|no| issue12
-    issue15("s.discuss(r, i, d)")
-    issue16("d")
-    issue17{"len(i.PRs) #gt; 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == #quot;spawn stack worker#quot; #amp;#amp; !s.awaitingSignOff(i)"}
+    issue14 -->|no| issue6
+    issue15["subs := s.proposal(i)"]
+    issue15 --> issue14
+    issue16("s.discuss(r, i, skip(fmt.Sprintf(#quot;blocked by #%d#quot;, i.BlockedBy[0])))")
+    issue17{"len(i.BlockedBy) #gt; 0"}
     issue17 -->|yes| issue16
     issue17 -->|no| issue15
-    issue18["d := skip(fmt.Sprintf(#quot;part of #%d#quot;, p))"]
-    issue18 --> issue17
-    issue19{"p != 0"}
+    issue18("skip(#quot;untrusted author#quot;)")
+    issue19{"!s.trusted(i.Author) #amp;#amp; i.Author != s.Bot"}
     issue19 -->|yes| issue18
-    issue19 -->|no| issue14
-    issue20["p := s.parentOf(i.Number)"]
-    issue20 --> issue19
-    issue21("skip(fmt.Sprintf(#quot;closed by #%d#quot;, p))")
-    issue22{"p != 0"}
-    issue22 -->|yes| issue21
-    issue22 -->|no| issue20
-    issue23["p := s.closedBy(i.Number)"]
-    issue23 --> issue22
-    issue_start --> issue23
+    issue19 -->|no| issue17
+    issue20("skip(fmt.Sprintf(#quot;has PR #%d#quot;, i.PRs[0]))")
+    issue21{"len(i.PRs) #gt; 0"}
+    issue21 -->|yes| issue20
+    issue21 -->|no| issue19
+    issue22("parent(s, r, i)")
+    issue23{"len(i.SubIssues) #gt; 0 #amp;#amp; len(i.BlockedBy) == 0"}
+    issue23 -->|yes| issue22
+    issue23 -->|no| issue21
+    issue24("s.discuss(r, i, d)")
+    issue25("d")
+    issue26{"len(i.PRs) #gt; 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == #quot;spawn stack worker#quot; #amp;#amp; !s.awaitingSignOff(i)"}
+    issue26 -->|yes| issue25
+    issue26 -->|no| issue24
+    issue27["d := skip(fmt.Sprintf(#quot;part of #%d#quot;, p))"]
+    issue27 --> issue26
+    issue28{"p != 0"}
+    issue28 -->|yes| issue27
+    issue28 -->|no| issue23
+    issue29["p := s.parentOf(i.Number)"]
+    issue29 --> issue28
+    issue30("skip(fmt.Sprintf(#quot;closed by #%d#quot;, p))")
+    issue31{"p != 0"}
+    issue31 -->|yes| issue30
+    issue31 -->|no| issue29
+    issue32["p := s.closedBy(i.Number)"]
+    issue32 --> issue31
+    issue_start --> issue32
   end
   subgraph discuss
     discuss_start([discuss])

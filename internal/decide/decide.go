@@ -109,6 +109,7 @@ type Decision struct {
 	Adopt       []string
 	Stacked     bool
 	Covers      []int
+	SubIssues   []Proposed
 }
 
 func (d Decision) Name() string {
@@ -266,6 +267,21 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 		return skip("untrusted author")
 	case len(i.BlockedBy) > 0:
 		return s.discuss(r, i, skip(fmt.Sprintf("blocked by #%d", i.BlockedBy[0])))
+	}
+	if subs := s.proposal(i); len(subs) > 0 {
+		switch {
+		case slices.Contains(r.Issues, i.Number):
+			return skip("worker running")
+		case !i.Ready:
+			return s.discuss(r, i, skip("sub-issues awaiting approval"))
+		}
+		titles := make([]string, len(subs))
+		for k, sub := range subs {
+			titles[k] = sub.Title
+		}
+		return Decision{Action: "create sub-issues", Detail: strings.Join(titles, ", "), SubIssues: subs}
+	}
+	switch {
 	case s.awaitingSignOff(i):
 		return s.discuss(r, i, skip("awaiting sign-off"))
 	case s.last(i.Comments).Author == s.Bot:

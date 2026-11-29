@@ -98,9 +98,17 @@ func (c *Client) EditIssueBody(ctx context.Context, n int, body string) error {
 	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/issues/%d", n), map[string]string{"body": body})
 }
 
+func (c *Client) RemoveReady(ctx context.Context, n int) error {
+	err := c.do(ctx, http.MethodDelete, fmt.Sprintf("/issues/%d/labels/ready", n), nil)
+	if err != nil && strings.Contains(err.Error(), "404") {
+		return nil
+	}
+	return err
+}
+
 func (c *Client) CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error) {
 	full := fmt.Sprintf("Part of #%d\n\n%s%s", parent, body, c.footer)
-	b, err := c.send(ctx, http.MethodPost, "/issues", "application/vnd.github+json", map[string]string{"title": title, "body": full})
+	b, err := c.send(ctx, http.MethodPost, "/issues", "application/vnd.github+json", map[string]any{"title": title, "body": full, "labels": []string{"ready"}})
 	if err != nil {
 		return 0, err
 	}

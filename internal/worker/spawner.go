@@ -26,7 +26,7 @@ type Poster interface {
 	Comment(ctx context.Context, n int, body string) (int64, error)
 	Reply(ctx context.Context, thread, body string, resolve bool) error
 	EditIssueBody(ctx context.Context, n int, body string) error
-	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
+	RemoveReady(ctx context.Context, n int) error
 	CreatePR(ctx context.Context, head, base, title, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
 }
@@ -301,27 +301,34 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 			fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
 		}
 	}
-	var created []string
-	for _, sub := range o.SubIssues {
-		num, err := s.poster.CreateSubIssue(ctx, n, sub.Title, sub.Body)
-		if err != nil {
-			fmt.Fprintf(log, "ratchet: sub-issue %q: %v\n", sub.Title, err)
-			continue
+	proposal := ""
+	if len(o.SubIssues) > 0 {
+		subs := make([]decide.Proposed, len(o.SubIssues))
+		for k, sub := range o.SubIssues {
+			subs[k] = decide.Proposed{Title: sub.Title, Body: sub.Body}
 		}
-		created = append(created, fmt.Sprintf("#%d", num))
+		marker, err := decide.MarshalProposal(subs)
+		if err != nil {
+			fmt.Fprintf(log, "ratchet: proposal: %v\n", err)
+		} else {
+			proposal = proposalBody(subs, marker)
+			if err := s.poster.RemoveReady(ctx, n); err != nil {
+				fmt.Fprintf(log, "ratchet: remove ready from #%d: %v\n", n, err)
+			}
+		}
 	}
 	for _, c := range o.Comments {
 		body := c.Body
-		if len(created) > 0 && c.Number == n {
-			body += "\n\nCreated sub-issues: " + strings.Join(created, ", ")
-			created = nil
+		if proposal != "" && c.Number == n {
+			body += "\n\n" + proposal
+			proposal = ""
 		}
 		if _, err := s.poster.Comment(ctx, c.Number, body); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
 		}
 	}
-	if len(created) > 0 {
-		if _, err := s.poster.Comment(ctx, n, "Created sub-issues: "+strings.Join(created, ", ")); err != nil {
+	if proposal != "" {
+		if _, err := s.poster.Comment(ctx, n, proposal); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
 		}
 	}
@@ -330,6 +337,19 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
 		}
 	}
+}
+
+func proposalBody(subs []decide.Proposed, marker string) string {
+	var b strings.Builder
+	b.WriteString("Proposed sub-issues:")
+	for k, sub := range subs {
+		fmt.Fprintf(&b, "\n\n#### %d. %s", k+1, sub.Title)
+		if sub.Body != "" {
+			b.WriteString("\n\n" + sub.Body)
+		}
+	}
+	b.WriteString("\n\nAdd the `ready` label to create them as sub-issues and start work; comment to revise.\n\n" + marker)
+	return b.String()
 }
 
 func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompted, log *os.File) error {

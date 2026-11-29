@@ -1,0 +1,86 @@
+# Proposed sub-issues wait for the ready label, which creates them; owner comments revise, a created marker consumes the proposal and non-bot markers are ignored
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"One","body":"A"},{"title":"Two","body":"B"}]
+          -->
+  - number: 2
+    author: owner
+    ready: true
+    comments:
+      - id: 20
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"One","body":"A"},{"title":"Two","body":"B"}]
+          -->
+  - number: 3
+    author: owner
+    comments:
+      - id: 30
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"One","body":"A"},{"title":"Two","body":"B"}]
+          -->
+      - id: 31
+        author: owner
+        at: 2026-01-01T11:00:00Z
+        body: Please split this differently.
+  - number: 4
+    author: owner
+    ready: true
+    comments:
+      - id: 40
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"One","body":"A"},{"title":"Two","body":"B"}]
+          -->
+      - id: 41
+        author: ratchet-bot
+        at: 2026-01-01T11:00:00Z
+        body: |-
+          Created sub-issues: #8, #9
+          <!-- ratchet:sub-issues-created -->
+  - number: 5
+    author: owner
+    ready: true
+    comments:
+      - id: 50
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"One","body":"A"},{"title":"Two","body":"B"}]
+          -->
+  - number: 6
+    author: owner
+    ready: true
+    comments:
+      - id: 60
+        author: stranger
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Proposed sub-issues.
+          <!-- ratchet:sub-issues
+          [{"title":"Evil","body":"X"}]
+          -->
+running:
+  issues: [5]

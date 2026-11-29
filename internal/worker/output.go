@@ -13,6 +13,20 @@ type Output struct {
 	Replies   []OutputReply    `json:"replies"`
 	IssueBody string           `json:"issue_body"`
 	SubIssues []OutputSubIssue `json:"sub_issues"`
+	Review    *OutputReview    `json:"review"`
+}
+
+type OutputReview struct {
+	Event    string                `json:"event"`
+	Body     string                `json:"body"`
+	Comments []OutputReviewComment `json:"comments"`
+}
+
+type OutputReviewComment struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Side string `json:"side"`
+	Body string `json:"body"`
 }
 
 type OutputSubIssue struct {
@@ -60,6 +74,25 @@ func ParseOutput(data []byte, given []int) (Output, error) {
 	for _, sub := range o.SubIssues {
 		if sub.Title == "" {
 			return Output{}, errors.New("sub-issue: empty title")
+		}
+	}
+	if v := o.Review; v != nil {
+		switch v.Event {
+		case "APPROVE":
+		case "REQUEST_CHANGES", "COMMENT":
+			if v.Body == "" {
+				return Output{}, fmt.Errorf("review: %s needs a body", v.Event)
+			}
+		default:
+			return Output{}, fmt.Errorf("review: unknown event %q", v.Event)
+		}
+		for _, c := range v.Comments {
+			if c.Path == "" || c.Line <= 0 || c.Body == "" {
+				return Output{}, fmt.Errorf("review comment on %q line %d: needs path, line and body", c.Path, c.Line)
+			}
+			if c.Side != "" && c.Side != "LEFT" && c.Side != "RIGHT" {
+				return Output{}, fmt.Errorf("review comment on %s: side %q is not LEFT or RIGHT", c.Path, c.Side)
+			}
 		}
 	}
 	return o, nil

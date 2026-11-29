@@ -1,2 +1,2 @@
-pr #1: skip: awaiting review (seen 11)
+pr #1: spawn review worker (seen 11)
 pr #2: spawn PR worker: new comment (seen 20)

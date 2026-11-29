@@ -252,8 +252,8 @@ func TestTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	if !Terminal(f) {
-		t.Error("/dev/null is a character device")
+	if Terminal(f) {
+		t.Error("/dev/null is not a terminal")
 	}
 }
 

@@ -8,12 +8,11 @@ import (
 	"io"
 	"os"
 	"strings"
-	"syscall"
 	"text/tabwriter"
 	"unicode/utf8"
-	"unsafe"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
+	"golang.org/x/term"
 )
 
 type Adapter interface {
@@ -157,8 +156,7 @@ func Terminal(w io.Writer) bool {
 	if !ok {
 		return false
 	}
-	fi, err := f.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(f.Fd()))
 }
 
 func report(w io.Writer, snap decide.Snapshot, ds []decide.Decision, results []string) {
@@ -170,11 +168,11 @@ func width(w io.Writer) int {
 	if !ok {
 		return 0
 	}
-	var ws struct{ row, col, x, y uint16 }
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws))); errno != 0 {
+	cols, _, err := term.GetSize(int(f.Fd()))
+	if err != nil {
 		return 0
 	}
-	return int(ws.col)
+	return cols
 }
 
 func title(s decide.Snapshot, d decide.Decision) string {

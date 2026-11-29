@@ -2,8 +2,5 @@ repo: a/b
 worker:
   command: [claude]
 tasks:
-  - title: Audit the docs
-    body: Check the documentation for drift.
-    every: month
-  - title: Hunt a bug
-    every: day
+  - tasks/audit.yaml
+  - tasks/hunt.yaml

@@ -2,5 +2,4 @@ repo: a/b
 worker:
   command: [claude]
 tasks:
-  - title: Audit the docs
-    every: fortnight
+  - tasks/fortnight.yaml

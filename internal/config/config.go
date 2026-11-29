@@ -40,7 +40,7 @@ type file struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
 	} `yaml:"worker"`
-	Tasks []decide.Task `yaml:"tasks"`
+	Tasks []string `yaml:"tasks"`
 }
 
 func Load(path string) (*Config, error) {
@@ -73,13 +73,26 @@ func Load(path string) (*Config, error) {
 	if f.Forward && f.ForwardUser == "" {
 		return nil, errors.New("forward: forward_user missing")
 	}
-	for k, t := range f.Tasks {
+	var tasks []decide.Task
+	for _, p := range f.Tasks {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(filepath.Dir(path), p)
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, fmt.Errorf("tasks: %w", err)
+		}
+		var t decide.Task
+		if err := yaml.Unmarshal(data, &t); err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
 		if t.Title == "" {
-			return nil, fmt.Errorf("tasks[%d]: title missing", k)
+			return nil, fmt.Errorf("%s: title missing", p)
 		}
 		if t.Every != "day" && t.Every != "week" && t.Every != "month" {
-			return nil, fmt.Errorf("tasks[%d]: every must be day, week or month, not %q", k, t.Every)
+			return nil, fmt.Errorf("%s: every must be day, week or month, not %q", p, t.Every)
 		}
+		tasks = append(tasks, t)
 	}
 
 	c := &Config{
@@ -92,7 +105,7 @@ func Load(path string) (*Config, error) {
 		Forward:       f.Forward,
 		ForwardUser:   f.ForwardUser,
 		WebhookSecret: secret,
-		Tasks:         f.Tasks,
+		Tasks:         tasks,
 	}
 	if c.Listen == "" {
 		c.Listen = ":8080"

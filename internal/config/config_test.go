@@ -57,7 +57,7 @@ func TestLoad(t *testing.T) {
 				{Title: "Hunt a bug", Every: "day"},
 			},
 		}},
-		"bad_task.yaml":             {err: `tasks[0]: every must be day, week or month, not "fortnight"`},
+		"bad_task.yaml":             {err: `tasks/fortnight.yaml: every must be day, week or month, not "fortnight"`},
 		"missing_forward_user.yaml": {err: "forward: forward_user missing"},
 		"missing_repo.yaml":         {err: "repo: missing"},
 		"bad_repo.yaml":             {err: `repo: "ratchet" is not owner/name`},

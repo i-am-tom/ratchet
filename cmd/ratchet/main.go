@@ -194,6 +194,7 @@ func spawner(cfg *config.Config, gh *github.Client, stderr io.Writer) *worker.Sp
 	w := worker.Worktrees{Checkout: cfg.Checkout, Branch: "main", Token: cfg.Token}
 	s := worker.New(w, cfg.Worker.Command, cfg.Worker.MaxParallel, worker.Prompt(cfg.Repo, gh), gh)
 	s.Stderr = stderr
+	s.PRBody = cfg.PRBody
 	return s
 }
 

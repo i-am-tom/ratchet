@@ -29,6 +29,7 @@ func TestLoad(t *testing.T) {
 			Forward:       true,
 			ForwardUser:   "i-am-tom",
 			WebhookSecret: "hook",
+			PRBody:        "testdata/scripts/pr-body",
 		}},
 		"defaults.yaml": {want: &Config{
 			Repo:          "a/b",

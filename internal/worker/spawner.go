@@ -37,6 +37,7 @@ type Spawner struct {
 	Exited chan struct{}
 	Now    func() time.Time
 	Stderr io.Writer
+	PRBody string
 
 	worktrees   Worktrees
 	command     []string
@@ -386,7 +387,7 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 		} else if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {
 			return err
 		}
-		if body := prBody(dir, p.Numbers); body != "" {
+		if body := s.prBody(ctx, dir, p.Spec.Base, log); body != "" {
 			for _, m := range p.Numbers[1:] {
 				body += fmt.Sprintf("\n\nCloses #%d", m)
 			}
@@ -400,23 +401,27 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	if err := git(ctx, dir, "push", "--force-with-lease", "-u", "origin", p.Spec.Branch); err != nil {
 		return err
 	}
+	title := subject(logPath, p.Title)
 	body := fmt.Sprintf("Closes #%d", n)
-	if b := prBody(dir, p.Numbers); b != "" {
+	if b := s.prBody(ctx, dir, s.worktrees.Branch, log); b != "" {
 		body = b + "\n\n" + body
 	}
-	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), body)
+	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, title, body)
 }
 
-func prBody(dir string, given []int) string {
-	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
-	if err != nil {
+func (s *Spawner) prBody(ctx context.Context, dir, base string, log io.Writer) string {
+	if s.PRBody == "" {
 		return ""
 	}
-	o, err := ParseOutput(data, given)
+	cmd := exec.CommandContext(ctx, s.PRBody, base)
+	cmd.Dir = dir
+	cmd.Stderr = log
+	out, err := cmd.Output()
 	if err != nil {
+		fmt.Fprintf(log, "ratchet: pr_body %s: %v\n", s.PRBody, err)
 		return ""
 	}
-	return strings.TrimSpace(o.PRBody)
+	return strings.TrimSpace(string(out))
 }
 
 func (s *Spawner) resumed(ctx context.Context, dir string) bool {

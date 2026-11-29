@@ -25,7 +25,6 @@ func TestParseOutput(t *testing.T) {
 func TestParseOutputIssueEdits(t *testing.T) {
 	got, err := ParseOutput([]byte(`{
 		"issue_body": "Updated.",
-		"pr_body": "A description.",
 		"sub_issues": [{"title": "One", "body": "A"}]
 	}`), []int{7})
 	if err != nil {
@@ -33,7 +32,6 @@ func TestParseOutputIssueEdits(t *testing.T) {
 	}
 	want := Output{
 		IssueBody: "Updated.",
-		PRBody:    "A description.",
 		SubIssues: []OutputSubIssue{{Title: "One", Body: "A"}},
 	}
 	if !reflect.DeepEqual(got, want) {

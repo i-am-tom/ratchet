@@ -414,16 +414,40 @@ func TestShipCommitsPushesAndOpensPR(t *testing.T) {
 	}
 }
 
-func TestShipOpensPRWithWorkerBody(t *testing.T) {
+func bodyScript(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "pr-body")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+content+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestShipOpensPRWithScriptBody(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
-	script := `cat > /dev/null; touch new.go; mkdir -p .ratchet; printf '%s' '{"pr_body":"Adds the thing because we need it."}' > .ratchet/out.json; echo 'Add the thing'`
-	s := New(w, []string{"sh", "-c", script}, 2, issuePrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Add the thing'"}, 2, issuePrompt, p)
+	s.PRBody = bodyScript(t, `echo "Changes against $1 in $(basename "$PWD")."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	want := []string{"claude/issue-7-thing -> main: Add the thing: Adds the thing because we need it.\n\nCloses #7"}
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Changes against main in issue-7.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
+func TestShipOpensPRWhenBodyScriptFails(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Add the thing'"}, 2, issuePrompt, p)
+	s.PRBody = bodyScript(t, "exit 1")
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Closes #7"}
 	if !reflect.DeepEqual(p.opened(), want) {
 		t.Errorf("prs = %v, want %v", p.opened(), want)
 	}
@@ -535,13 +559,13 @@ func TestShipEditsPRBody(t *testing.T) {
 		}, nil
 	}
 	p := &poster{}
-	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"pr_body":"A fresh description."}' > .ratchet/out.json`
-	s := New(w, []string{"sh", "-c", script}, 2, prPrompt, p)
+	s := New(w, []string{"sh", "-c", "cat > /dev/null"}, 2, prPrompt, p)
+	s.PRBody = bodyScript(t, `echo "Changes against $1 in $(basename "$PWD")."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	want := []string{"#12: A fresh description.\n\nCloses #7"}
+	want := []string{"#12: Changes against main in pr-12.\n\nCloses #7"}
 	if !reflect.DeepEqual(p.prBodies(), want) {
 		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
 	}

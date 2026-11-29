@@ -12,7 +12,6 @@ type Output struct {
 	Comments  []OutputComment  `json:"comments"`
 	Replies   []OutputReply    `json:"replies"`
 	IssueBody string           `json:"issue_body"`
-	PRBody    string           `json:"pr_body"`
 	SubIssues []OutputSubIssue `json:"sub_issues"`
 	Review    *OutputReview    `json:"review"`
 }

@@ -189,6 +189,28 @@ func upstreamOf(w Worktrees) string {
 	return filepath.Join(filepath.Dir(w.Checkout), "upstream")
 }
 
+func TestCreateDetachesAtRef(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	head := commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	path, conflicts, err := w.Create(context.Background(), "pr-1", Spec{Detach: "feat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 0 {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+	if got := run(t, path, "git", "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD = %s, want %s (not detached at feat, not rebased)", got, head)
+	}
+	if got := run(t, path, "git", "branch", "--show-current"); got != "" {
+		t.Errorf("branch = %q, want detached", got)
+	}
+}
+
 func TestCreateRebasesPRBranch(t *testing.T) {
 	w, head := setup(t)
 	up := upstreamOf(w)

@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -27,6 +28,7 @@ type Spec struct {
 	Head    string
 	Base    string
 	Stacked bool
+	Detach  string
 }
 
 func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, []string, error) {
@@ -39,6 +41,9 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 	refs := []string{w.Branch}
 	if spec.Head != "" {
 		refs = append(refs, spec.Head, spec.Base)
+	}
+	if spec.Detach != "" {
+		refs = append(refs, spec.Detach)
 	}
 	if err := git(ctx, w.Checkout, append([]string{"fetch", "origin"}, refs...)...); err != nil {
 		return "", nil, err
@@ -76,7 +81,7 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 			return conflicted(ctx, path, err)
 		}
 	default:
-		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+w.Branch); err != nil {
+		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+cmp.Or(spec.Detach, w.Branch)); err != nil {
 			return "", nil, err
 		}
 	}

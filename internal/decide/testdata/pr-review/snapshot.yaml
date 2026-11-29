@@ -1,0 +1,35 @@
+# A green unreviewed PR spawns a review worker; a bot review on the head skips it, a stale one does not
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    sha: a1
+    ci: success
+    mergeable: yes
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    sha: b1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: CHANGES_REQUESTED
+        commit: b1
+        at: 2026-01-01T10:00:00Z
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    sha: c2
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: COMMENTED
+        commit: c1
+        at: 2026-01-01T10:00:00Z

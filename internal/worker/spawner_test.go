@@ -28,13 +28,15 @@ func prompt(_ context.Context, d decide.Decision) (Prompted, error) {
 }
 
 type poster struct {
-	mu       sync.Mutex
-	comments []string
-	replies  []string
-	edits    []string
-	unready  []string
-	prs      []string
-	closes   []string
+	mu        sync.Mutex
+	comments  []string
+	replies   []string
+	edits     []string
+	unready   []string
+	prs       []string
+	closes    []string
+	reviews   []string
+	reviewErr error
 }
 
 func (p *poster) Comment(_ context.Context, n int, body string) (int64, error) {
@@ -49,6 +51,22 @@ func (p *poster) Reply(_ context.Context, thread, body string, resolve bool) err
 	defer p.mu.Unlock()
 	p.replies = append(p.replies, fmt.Sprintf("%s: %s resolve=%t", thread, body, resolve))
 	return nil
+}
+
+func (p *poster) CreateReview(_ context.Context, n int, event, body string, comments []OutputReviewComment) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.reviewErr != nil {
+		return p.reviewErr
+	}
+	p.reviews = append(p.reviews, fmt.Sprintf("#%d %s: %s %v", n, event, body, comments))
+	return nil
+}
+
+func (p *poster) reviewed() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.reviews
 }
 
 func (p *poster) EditIssueBody(_ context.Context, n int, body string) error {
@@ -290,6 +308,60 @@ func TestSpawnPostsNothing(t *testing.T) {
 			wait(t, s)
 			if cs, rs := p.posted(); len(cs)+len(rs) != 0 {
 				t.Errorf("comments = %v, replies = %v, want none", cs, rs)
+			}
+		})
+	}
+}
+
+func reviewPrompt(_ context.Context, d decide.Decision) (Prompted, error) {
+	return Prompted{
+		Numbers:     []int{d.Number},
+		NeedsReview: true,
+		Render:      func([]string) (string, error) { return "review", nil },
+	}, nil
+}
+
+const writeReview = `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"review":{"event":"REQUEST_CHANGES","body":"Not yet.","comments":[{"path":"a.go","line":3,"body":"Rename."}]}}' > .ratchet/out.json`
+
+func TestSpawnPostsReview(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", writeReview}, 2, reviewPrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 7, Action: "spawn review worker"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, PRs: []int{7}}) {
+		t.Errorf("running = %+v", got)
+	}
+	wait(t, s)
+	want := []string{"#7 REQUEST_CHANGES: Not yet. [{a.go 3  Rename.}]"}
+	if got := p.reviewed(); !reflect.DeepEqual(got, want) {
+		t.Errorf("reviews = %v, want %v", got, want)
+	}
+	if got := s.Running().Failed; len(got) != 1 || got[0].Status != "exit status 0" {
+		t.Errorf("failed = %+v, want one with status %q", got, "exit status 0")
+	}
+}
+
+func TestSpawnFailsReviewWorkerWithoutReview(t *testing.T) {
+	for name, p := range map[string]*poster{
+		"no out.json":  {},
+		"review error": {reviewErr: errors.New("422")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			script := "cat > /dev/null"
+			if p.reviewErr != nil {
+				script = writeReview
+			}
+			s := New(w, []string{"sh", "-c", script}, 2, reviewPrompt, p)
+			if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 7, Action: "spawn review worker"}); err != nil {
+				t.Fatal(err)
+			}
+			wait(t, s)
+			failed := s.Running().Failed
+			if len(failed) != 1 || failed[0].Status != "no review posted" {
+				t.Errorf("failed = %+v, want one with status %q", failed, "no review posted")
 			}
 		})
 	}

@@ -1,3 +1,3 @@
 pr #1: merge stacked
 pr #2: skip: waiting for #1 to merge
-pr #3: skip: awaiting review
+pr #3: spawn review worker

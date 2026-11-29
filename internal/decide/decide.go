@@ -445,7 +445,19 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if p.Draft && p.CI == "success" {
 		return Decision{Action: "mark ready"}
 	}
+	if p.CI == "success" && !s.reviewedByBot(p) {
+		return Decision{Action: "spawn review worker"}
+	}
 	return skip("awaiting review")
+}
+
+func (s Snapshot) reviewedByBot(p PR) bool {
+	for _, v := range p.Reviews {
+		if v.Author == s.Bot && v.Commit == p.SHA {
+			return true
+		}
+	}
+	return false
 }
 
 func (s Snapshot) outstanding(p PR) []string {

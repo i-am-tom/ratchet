@@ -1,0 +1,3 @@
+issue #1: spawn discussion worker
+issue #2: skip: awaiting sign-off (seen 20)
+issue #3: spawn issue worker (seen 30)

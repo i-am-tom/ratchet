@@ -1,9 +1,10 @@
-# A trusted, unblocked, unanswered issue with no PR and no worker spawns an issue worker
+# A trusted, unblocked, signed-off issue with no PR and no worker spawns an issue worker
 bot: ratchet-bot
 trusted: [owner]
 issues:
   - number: 1
     author: owner
     body: Do the thing
+    ready: true
 running:
   issues: [2]

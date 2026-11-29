@@ -1,0 +1,21 @@
+# A trusted issue without the ready label gets a discussion worker proposing a solution; once ready is added after the proposal, an issue worker spawns
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    body: Do the thing
+  - number: 2
+    author: owner
+    comments:
+      - id: 20
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+  - number: 3
+    author: owner
+    ready: true
+    ready_at: 2026-01-01T11:00:00Z
+    comments:
+      - id: 30
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z

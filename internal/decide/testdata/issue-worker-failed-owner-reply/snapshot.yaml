@@ -4,6 +4,7 @@ trusted: [owner]
 issues:
   - number: 1
     author: owner
+    ready: true
     comments:
       - id: 10
         author: ratchet-bot

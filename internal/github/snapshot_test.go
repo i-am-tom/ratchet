@@ -47,6 +47,7 @@ func TestSnapshotIssues(t *testing.T) {
 				SubIssues: []decide.SubIssue{{Number: 3, State: "closed"}, {Number: 4, State: "open"}},
 				BlockedBy: []int{5},
 				Ready:     true,
+				ReadyAt:   time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC),
 			},
 			{
 				Number: 4,
@@ -63,7 +64,7 @@ func TestSnapshotIssues(t *testing.T) {
 		t.Errorf("got:\n%+v\nwant:\n%+v", s, want)
 	}
 
-	if !strings.Contains(bodies[0], `"owner":"acme"`) || !strings.Contains(bodies[0], `"name":"widgets"`) || !strings.Contains(bodies[0], `"cursor":null`) || !strings.Contains(bodies[0], "labels(first: 25)") {
+	if !strings.Contains(bodies[0], `"owner":"acme"`) || !strings.Contains(bodies[0], `"name":"widgets"`) || !strings.Contains(bodies[0], `"cursor":null`) || !strings.Contains(bodies[0], "labels(first: 25)") || !strings.Contains(bodies[0], "timelineItems(last: 100, itemTypes: [LABELED_EVENT])") {
 		t.Errorf("first request: %s", bodies[0])
 	}
 	if !strings.Contains(bodies[1], `"cursor":"Y3Vyc29yOjI="`) {

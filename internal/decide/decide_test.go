@@ -37,7 +37,7 @@ func TestStackWorkerAdoptsSubIssueBranches(t *testing.T) {
 		Issues: []Issue{
 			{Number: 1, Author: "owner", SubIssues: []SubIssue{{Number: 2, State: "open"}, {Number: 3, State: "open"}}},
 			{Number: 2, Author: "owner", PRs: []int{10}},
-			{Number: 3, Author: "owner"},
+			{Number: 3, Author: "owner", Ready: true},
 		},
 		PRs: []PR{{Number: 10, Author: "owner", Head: "claude/issue-2-first", Base: "main"}},
 	}

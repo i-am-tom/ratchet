@@ -36,6 +36,14 @@ type issue struct {
 	SubIssues                      refs                                    `graphql:"subIssues(first: 100)"`
 	ClosedByPullRequestsReferences refs                                    `graphql:"closedByPullRequestsReferences(first: 25)"`
 	BlockedBy                      refs                                    `graphql:"blockedBy(first: 25)"`
+	TimelineItems                  struct {
+		Nodes []struct {
+			LabeledEvent struct {
+				CreatedAt githubv4.DateTime
+				Label     struct{ Name string }
+			} `graphql:"... on LabeledEvent"`
+		}
+	} `graphql:"timelineItems(last: 100, itemTypes: [LABELED_EVENT])"`
 }
 
 type pageInfo struct {
@@ -133,6 +141,11 @@ func toIssue(i issue) (decide.Issue, error) {
 	}
 	for _, l := range i.Labels.Nodes {
 		is.Ready = is.Ready || l.Name == "ready"
+	}
+	for _, n := range i.TimelineItems.Nodes {
+		if n.LabeledEvent.Label.Name == "ready" {
+			is.ReadyAt = n.LabeledEvent.CreatedAt.Time
+		}
 	}
 	is.PRs = open(i.ClosedByPullRequestsReferences)
 	is.BlockedBy = open(i.BlockedBy)

@@ -25,7 +25,7 @@ func TestNoSubcommand(t *testing.T) {
 	}
 }
 
-const spawnable = `{"number":1,"author":{"login":"owner"},"title":"Do it","body":"Do it","comments":{"nodes":[]},"subIssues":{"nodes":[]},"closedByPullRequestsReferences":{"nodes":[]},"blockedBy":{"nodes":[]}}`
+const spawnable = `{"number":1,"author":{"login":"owner"},"title":"Do it","body":"Do it","labels":{"nodes":[{"name":"ready"}]},"comments":{"nodes":[]},"subIssues":{"nodes":[]},"closedByPullRequestsReferences":{"nodes":[]},"blockedBy":{"nodes":[]}}`
 
 func fakeGitHub(t *testing.T, issues string) string {
 	responses := map[string]string{

@@ -76,17 +76,12 @@ flowchart TD
     discuss2 -->|yes| discuss1
     discuss2 -->|no| discuss0
     discuss3("d")
-    discuss4{"!s.trusted(c.Author)"}
+    discuss4{"!ok #amp;#amp; !(s.last(i.Comments).Author == #quot;#quot; #amp;#amp; s.awaitingSignOff(i) #amp;#amp; s.trusted(i.Author))"}
     discuss4 -->|yes| discuss3
     discuss4 -->|no| discuss2
-    discuss5["c.Author = i.Author"]
+    discuss5["_, ok := s.pending(i.Comments, s.seen(i.Comments))"]
     discuss5 --> discuss4
-    discuss6{"c.Author == #quot;#quot; #amp;#amp; s.awaitingSignOff(i)"}
-    discuss6 -->|yes| discuss5
-    discuss6 -->|no| discuss4
-    discuss7["c := s.last(i.Comments)"]
-    discuss7 --> discuss6
-    discuss_start --> discuss7
+    discuss_start --> discuss5
   end
   subgraph parent
     parent_start([parent])

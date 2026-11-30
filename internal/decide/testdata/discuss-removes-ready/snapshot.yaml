@@ -7,6 +7,7 @@ issues:
     comments:
       - id: 10
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 2
     author: owner
     ready: true

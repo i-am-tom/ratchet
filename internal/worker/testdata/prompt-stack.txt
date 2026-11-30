@@ -2,7 +2,7 @@ You are a stack worker in o/r.
 
 Parent issue: #50
 Your layer: sub-issue #51 (First step)
-Last comment seen: 1003. Address comments up to and including it; newer ones are for the next iteration.
+Last comment seen: 2026-11-01 13:00. Address comments up to and including it; newer ones are for the next iteration.
 
 Your worktree is one layer of a native GitHub stack that Ratchet manages: the layers below yours are already in your checkout, and Ratchet submits every layer as a draft PR once the stack is complete.
 

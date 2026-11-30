@@ -51,6 +51,6 @@ type PRContext struct {
 }
 
 type Fetcher interface {
-	IssueContext(ctx context.Context, n int, last int64) (IssueContext, error)
-	PRContext(ctx context.Context, n int, last int64) (PRContext, error)
+	IssueContext(ctx context.Context, n int, last time.Time) (IssueContext, error)
+	PRContext(ctx context.Context, n int, last time.Time) (PRContext, error)
 }

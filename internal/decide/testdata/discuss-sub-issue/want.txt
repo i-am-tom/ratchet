@@ -1,5 +1,5 @@
 issue #1: skip: sub-issues awaiting sign-off
-issue #2: spawn discussion worker, removes ready on comment (seen 20)
+issue #2: spawn discussion worker, removes ready on comment (seen 2026-01-01T10:00:00Z)
 issue #3: spawn stack worker: #4
-issue #4: skip: part of #3 (seen 40)
-issue #5: skip: part of #3 (seen 50)
+issue #4: skip: part of #3 (seen 2026-01-01T10:00:00Z)
+issue #5: skip: part of #3 (seen 2026-01-01T10:00:00Z)

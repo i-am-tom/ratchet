@@ -18,7 +18,7 @@ var update = flag.Bool("update", false, "rewrite golden prompts")
 
 type fixture struct{}
 
-func (fixture) IssueContext(_ context.Context, n int, last int64) (IssueContext, error) {
+func (fixture) IssueContext(_ context.Context, n int, last time.Time) (IssueContext, error) {
 	ic := IssueContext{
 		Number: n,
 		Title:  fmt.Sprintf("Fixture issue %d", n),
@@ -31,7 +31,7 @@ func (fixture) IssueContext(_ context.Context, n int, last int64) (IssueContext,
 		{ID: 1002, Author: "owner", Body: "Go ahead.", At: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)},
 	}
 	for _, c := range all {
-		if c.ID <= last {
+		if !c.At.After(last) {
 			ic.Comments = append(ic.Comments, c)
 		}
 	}
@@ -47,7 +47,7 @@ func (fixture) IssueContext(_ context.Context, n int, last int64) (IssueContext,
 	return ic, nil
 }
 
-func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error) {
+func (fixture) PRContext(_ context.Context, n int, last time.Time) (PRContext, error) {
 	return PRContext{
 		Number: n,
 		Title:  fmt.Sprintf("Fixture PR %d", n),
@@ -57,7 +57,7 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 		Head:   "claude/issue-7-thing",
 		Diff:   "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n+added",
 		Comments: []Comment{
-			{ID: last, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
+			{ID: 1004, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
 		},
 		Threads: []ThreadContext{{
 			ID:       "RT_kwDOabc123",
@@ -80,17 +80,21 @@ func (fixture) PRContext(_ context.Context, n int, last int64) (PRContext, error
 }
 
 func TestPromptGolden(t *testing.T) {
+	issueSeen := time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC)
+	discussionSeen := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
+	stackSeen := time.Date(2026, 11, 1, 13, 0, 0, 0, time.UTC)
+	prSeen := time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)
 	for name, d := range map[string]decide.Decision{
-		"issue":                {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
-		"issue-conflicts":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: 1001},
+		"issue":                {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: issueSeen},
+		"issue-conflicts":      {Kind: "issue", Number: 7, Action: "spawn issue worker", LastComment: issueSeen},
 		"issue-new":            {Kind: "issue", Number: 8, Action: "spawn issue worker"},
-		"discussion":           {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: 1002},
-		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Layers: []int{51, 52}, LastComment: 1003},
-		"pr":                   {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: 1004},
-		"pr-conflicts":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004},
-		"pr-conflicts-stacked": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
-		"rebase":               {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: 1004, Stacked: true, Covers: []int{13, 14}},
-		"review":               {Kind: "pr", Number: 12, Action: "spawn review worker", LastComment: 1004},
+		"discussion":           {Kind: "issue", Number: 9, Action: "spawn discussion worker", LastComment: discussionSeen},
+		"stack":                {Kind: "issue", Number: 50, Action: "spawn stack worker", Layers: []int{51, 52}, LastComment: stackSeen},
+		"pr":                   {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "CI failed, conflicts, new comment", LastComment: prSeen},
+		"pr-conflicts":         {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: prSeen},
+		"pr-conflicts-stacked": {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: prSeen, Stacked: true, Covers: []int{13, 14}},
+		"rebase":               {Kind: "pr", Number: 12, Action: "spawn PR worker", Detail: "conflicts", LastComment: prSeen, Stacked: true, Covers: []int{13, 14}},
+		"review":               {Kind: "pr", Number: 12, Action: "spawn review worker", LastComment: prSeen},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, err := Prompt("o/r", fixture{})(context.Background(), d)

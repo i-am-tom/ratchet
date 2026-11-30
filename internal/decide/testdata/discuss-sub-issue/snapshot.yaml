@@ -12,6 +12,7 @@ issues:
     comments:
       - id: 20
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 3
     author: owner
     sub_issues:
@@ -25,9 +26,11 @@ issues:
     comments:
       - id: 40
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 5
     author: owner
     prs: [10]
     comments:
       - id: 50
         author: owner
+        at: 2026-01-01T10:00:00Z

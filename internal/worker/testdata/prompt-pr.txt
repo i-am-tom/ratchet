@@ -2,7 +2,7 @@ You are a PR worker in o/r.
 
 PR: #12
 Outstanding: CI failed, conflicts, new comment
-Last comment seen: 1004. Address comments up to and including it; newer ones are for the next iteration.
+Last comment seen: 2026-11-02 10:00. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
 2. The PR's head branch is checked out in your worktree, rebased onto main. Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch. Write a brief description of your change (a few sentences at most) to the description field of .ratchet/out.json; if the repository configures a PR description script, Ratchet passes it to the script as $RATCHET_PR_DESCRIPTION.

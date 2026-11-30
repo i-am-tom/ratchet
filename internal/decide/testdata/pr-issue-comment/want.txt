@@ -1,2 +1,2 @@
-pr #1: spawn PR worker: new comment (seen 12)
-pr #2: spawn review worker (seen 21)
+pr #1: spawn PR worker: new comment (seen 2026-01-01T13:00:00Z)
+pr #2: spawn review worker (seen 2026-01-01T11:00:00Z)

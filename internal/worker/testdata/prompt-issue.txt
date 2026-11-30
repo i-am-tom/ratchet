@@ -1,7 +1,7 @@
 You are an issue worker in o/r.
 
 Issue: #7
-Last comment seen: 1001. Address comments up to and including it; newer ones are for the next iteration.
+Last comment seen: 2026-11-01 11:00. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The issue and its comments, up to the last comment seen, are included below.
 2. If the issue is too ambiguous to implement, write a comment on #7 with specific questions to .ratchet/out.json and exit without opening a PR.

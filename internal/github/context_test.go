@@ -16,7 +16,7 @@ func TestIssueContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.IssueContext(context.Background(), 50, 1005)
+	got, err := c.IssueContext(context.Background(), 50, time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestPRContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.PRContext(context.Background(), 12, 1004)
+	got, err := c.PRContext(context.Background(), 12, time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,6 @@ func TestPRContext(t *testing.T) {
 			Line: 3,
 			Comments: []worker.Comment{
 				{ID: 2000, Author: "rando", Body: "Rename it.", At: time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC), Untrusted: true},
-				{ID: 2001, Author: "owner", Body: "Agreed.", At: time.Date(2026, 11, 3, 11, 0, 0, 0, time.UTC)},
 			},
 		}},
 		Closes: []worker.IssueContext{{

@@ -2,14 +2,14 @@ package github
 
 import (
 	"context"
-	"math"
 	"slices"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/worker"
 	"github.com/shurcooL/githubv4"
 )
 
-func (c *Client) IssueContext(ctx context.Context, n int, last int64) (worker.IssueContext, error) {
+func (c *Client) IssueContext(ctx context.Context, n int, last time.Time) (worker.IssueContext, error) {
 	var q struct {
 		Repository struct {
 			Issue struct {
@@ -57,7 +57,7 @@ func (c *Client) IssueContext(ctx context.Context, n int, last int64) (worker.Is
 	return ic, nil
 }
 
-func (c *Client) issueContext(n int, title, author, body string, ns []comment, last int64) (worker.IssueContext, error) {
+func (c *Client) issueContext(n int, title, author, body string, ns []comment, last time.Time) (worker.IssueContext, error) {
 	cs, err := c.contextComments(ns, last)
 	if err != nil {
 		return worker.IssueContext{}, err
@@ -65,14 +65,14 @@ func (c *Client) issueContext(n int, title, author, body string, ns []comment, l
 	return worker.IssueContext{Number: n, Title: title, Author: author, Body: body, Comments: cs}, nil
 }
 
-func (c *Client) contextComments(ns []comment, last int64) ([]worker.Comment, error) {
+func (c *Client) contextComments(ns []comment, last time.Time) ([]worker.Comment, error) {
 	cs, err := toComments(ns)
 	if err != nil {
 		return nil, err
 	}
 	var out []worker.Comment
 	for _, cm := range cs {
-		if cm.ID > last {
+		if cm.At.After(last) {
 			continue
 		}
 		out = append(out, worker.Comment{
@@ -86,7 +86,7 @@ func (c *Client) contextComments(ns []comment, last int64) ([]worker.Comment, er
 	return out, nil
 }
 
-func (c *Client) PRContext(ctx context.Context, n int, last int64) (worker.PRContext, error) {
+func (c *Client) PRContext(ctx context.Context, n int, last time.Time) (worker.PRContext, error) {
 	var q struct {
 		Repository struct {
 			PullRequest struct {
@@ -144,7 +144,7 @@ func (c *Client) PRContext(ctx context.Context, n int, last int64) (worker.PRCon
 		if t.IsResolved {
 			continue
 		}
-		cs, err := c.contextComments(t.Comments.Nodes, math.MaxInt64)
+		cs, err := c.contextComments(t.Comments.Nodes, last)
 		if err != nil {
 			return worker.PRContext{}, err
 		}

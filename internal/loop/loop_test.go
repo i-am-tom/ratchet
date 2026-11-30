@@ -360,11 +360,11 @@ func (s *script) iterate(context.Context) (bool, error) {
 	return i < len(s.idle) && s.idle[i], err
 }
 
-func start(s *script, untilIdle bool) (context.CancelFunc, chan struct{}) {
+func start(s *script, untilIdle bool, stderr io.Writer) (context.CancelFunc, chan struct{}) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		Run(ctx, s.iterate, s.events, untilIdle, io.Discard)
+		Run(ctx, s.iterate, s.events, untilIdle, stderr)
 		close(done)
 	}()
 	return cancel, done
@@ -372,7 +372,7 @@ func start(s *script, untilIdle bool) (context.CancelFunc, chan struct{}) {
 
 func TestRunIteratesOnStartupAndPerEvent(t *testing.T) {
 	s := &script{events: make(chan struct{}, 1), calls: make(chan int)}
-	cancel, done := start(s, false)
+	cancel, done := start(s, false, io.Discard)
 	<-s.calls
 	s.events <- struct{}{}
 	<-s.calls
@@ -395,7 +395,8 @@ func TestRunUntilIdle(t *testing.T) {
 		events: make(chan struct{}, 1),
 		calls:  make(chan int),
 	}
-	cancel, done := start(s, true)
+	var stderr bytes.Buffer
+	cancel, done := start(s, true, &stderr)
 	defer cancel()
 	<-s.calls
 	s.events <- struct{}{}
@@ -406,11 +407,14 @@ func TestRunUntilIdle(t *testing.T) {
 	if s.n != 3 {
 		t.Errorf("iterations = %d, want 3", s.n)
 	}
+	if want := "ratchet: idle; exiting (--until-idle)\n"; !strings.HasSuffix(stderr.String(), want) {
+		t.Errorf("stderr = %q, want suffix %q", stderr.String(), want)
+	}
 }
 
 func TestRunWithoutUntilIdleKeepsGoing(t *testing.T) {
 	s := &script{idle: []bool{true, true, true}, events: make(chan struct{}, 1), calls: make(chan int)}
-	cancel, done := start(s, false)
+	cancel, done := start(s, false, io.Discard)
 	for range 2 {
 		<-s.calls
 		s.events <- struct{}{}

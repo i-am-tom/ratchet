@@ -53,6 +53,7 @@ func Run(ctx context.Context, iterate func(context.Context) (bool, error), event
 		if err != nil {
 			fmt.Fprintln(stderr, "ratchet:", err)
 		} else if idle && untilIdle {
+			fmt.Fprintln(stderr, "ratchet: idle; exiting (--until-idle)")
 			return
 		}
 		select {

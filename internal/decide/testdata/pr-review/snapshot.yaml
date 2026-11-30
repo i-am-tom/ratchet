@@ -1,4 +1,5 @@
-# A green unreviewed PR spawns a review worker; a bot review on the head skips it, a stale one does not
+# A green unreviewed PR spawns a review worker; a bot CHANGES_REQUESTED on the head spawns a PR worker,
+# a stale review does not, and a COMMENTED review on the head stays skipped even with unresolved threads
 bot: ratchet-bot
 trusted: [owner]
 prs:
@@ -33,3 +34,21 @@ prs:
         state: COMMENTED
         commit: c1
         at: 2026-01-01T10:00:00Z
+  - number: 4
+    author: ratchet-bot
+    base: main
+    head: d
+    sha: d1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: COMMENTED
+        commit: d1
+        at: 2026-01-01T10:00:00Z
+    threads:
+      - resolved: false
+        comments:
+          - author: ratchet-bot
+            body: a nitpick
+            at: 2026-01-01T10:00:00Z

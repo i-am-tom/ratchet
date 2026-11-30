@@ -1,0 +1,36 @@
+# Bot CHANGES_REQUESTED on two distinct commits defers to the owner; a repeat on the same commit does not
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    sha: a2
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: CHANGES_REQUESTED
+        commit: a1
+        at: 2026-01-01T10:00:00Z
+      - author: ratchet-bot
+        state: CHANGES_REQUESTED
+        commit: a2
+        at: 2026-01-01T11:00:00Z
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    sha: b1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: CHANGES_REQUESTED
+        commit: b1
+        at: 2026-01-01T10:00:00Z
+      - author: ratchet-bot
+        state: CHANGES_REQUESTED
+        commit: b1
+        at: 2026-01-01T11:00:00Z

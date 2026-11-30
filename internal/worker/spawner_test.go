@@ -252,6 +252,20 @@ func TestSpawnPostsOutput(t *testing.T) {
 	}
 }
 
+func TestSpawnDiscussionMarksComments(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", writeOut}, 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: decide.SpawnDiscussion}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: hi\n\n" + decide.DiscussionMarker}) {
+		t.Errorf("comments = %v", cs)
+	}
+}
+
 const proposed = "Proposed sub-issues:\n\n#### 1. One\n\nA\n\n#### 2. Two\n\nB\n\nAdd the `ready` label to create them as sub-issues and start work; comment to revise.\n\n<!-- ratchet:sub-issues\n[{\"title\":\"One\",\"body\":\"A\"},{\"title\":\"Two\",\"body\":\"B\"}]\n-->"
 
 func TestSpawnProposesSubIssues(t *testing.T) {

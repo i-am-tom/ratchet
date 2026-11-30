@@ -1,0 +1,31 @@
+# A ready issue whose last comment is a discussion worker's marked answer spawns an issue worker; an unmarked bot comment still waits
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    ready: true
+    ready_at: 2026-01-01T09:00:00Z
+    comments:
+      - id: 10
+        author: owner
+        at: 2026-01-01T10:00:00Z
+      - id: 11
+        author: ratchet-bot
+        at: 2026-01-01T11:00:00Z
+        body: |-
+          You asked how it works: like this.
+
+          <!-- ratchet:discussion -->
+  - number: 2
+    author: owner
+    ready: true
+    ready_at: 2026-01-01T09:00:00Z
+    comments:
+      - id: 20
+        author: owner
+        at: 2026-01-01T10:00:00Z
+      - id: 21
+        author: ratchet-bot
+        at: 2026-01-01T11:00:00Z
+        body: Should this handle the blocked case too?

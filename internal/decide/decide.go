@@ -366,7 +366,7 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 
 func (s Snapshot) unanswered(i Issue) bool {
 	c := s.last(i.Comments)
-	return c.Author == s.Bot && c.At.After(i.ReadyAt)
+	return c.Author == s.Bot && c.At.After(i.ReadyAt) && !strings.Contains(c.Body, DiscussionMarker)
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {

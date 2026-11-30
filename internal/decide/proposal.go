@@ -10,6 +10,9 @@ const (
 	proposalOpen  = "<!-- ratchet:sub-issues\n"
 	proposalClose = "\n-->"
 	CreatedMarker = "<!-- ratchet:sub-issues-created -->"
+	// DiscussionMarker tags discussion-worker comments so unanswered can tell
+	// an answer from an open question after a snapshot rebuild.
+	DiscussionMarker = "<!-- ratchet:discussion -->"
 )
 
 type Proposed struct {

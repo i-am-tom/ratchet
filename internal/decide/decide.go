@@ -145,6 +145,7 @@ type Failed struct {
 	State  string `yaml:"state"`
 	Status string `yaml:"status"`
 	Log    string `yaml:"log"`
+	Output string `yaml:"output"`
 	Report int64  `yaml:"report"`
 }
 
@@ -264,13 +265,25 @@ func (s Snapshot) failed(r Running, kind string, n int, d Decision) Decision {
 		switch {
 		case f.Kind != kind || f.Number != n || s.state(kind, n, f.Report) != f.State:
 		case f.Report == 0:
-			return Decision{Action: ReportFailed, Detail: f.Status + ", log " + f.Log}
+			return Decision{Action: ReportFailed, Detail: f.Status, Body: session(f.Output)}
 		default:
 			return skip("worker failed")
 		}
 	}
 	d.State = s.state(kind, n, 0)
 	return d
+}
+
+func session(output string) string {
+	output = strings.TrimRight(output, "\n")
+	if output == "" {
+		return ""
+	}
+	fence := "```"
+	for strings.Contains(output, fence) {
+		fence += "`"
+	}
+	return "<details>\n<summary>Worker session</summary>\n\n" + fence + "\n" + output + "\n" + fence + "\n\n</details>"
 }
 
 func (s Snapshot) state(kind string, n int, ignore int64) string {

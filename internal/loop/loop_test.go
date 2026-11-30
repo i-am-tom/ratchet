@@ -109,7 +109,7 @@ var decisions = []decide.Decision{
 	{Kind: "pr", Number: 13, Action: "retarget", Detail: "main"},
 	{Kind: "pr", Number: 14, Action: "merge"},
 	{Kind: "pr", Number: 15, Action: "merge stacked"},
-	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1, log pr-16.log"},
+	{Kind: "pr", Number: 16, Action: "report failed worker", Detail: "exit status 1", Body: "<details>\n<summary>Worker session</summary>\n\n```\nsession text\n```\n\n</details>"},
 	{Kind: "branch", Ref: "main", Action: "open issue", Detail: "test"},
 	{Kind: "pr", Number: 7, Action: "update branch"},
 	{Kind: "issue", Number: 17, Action: "create sub-issues", Detail: "One, Two", SubIssues: []decide.Proposed{{Title: "One", Body: "A"}, {Title: "Two", Body: "B"}}},
@@ -136,7 +136,7 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 		"merge #14 eee",
 		"mark ready #15",
 		"merge stacked #15 fff",
-		"comment #16 The last worker here failed (exit status 1, log pr-16.log), so I won't respawn it until something here changes.",
+		"comment #16 The last worker here failed (exit status 1), so I won't respawn it until something here changes.\n\n<details>\n<summary>Worker session</summary>\n\n```\nsession text\n```\n\n</details>",
 		"reported pr #16 42",
 		"open issue CI is failing on main: test: CI is red on `main`, so every PR based on it fails the same checks. PRs whose only problem is a failure shared with `main` are skipped until this is fixed.",
 		"update branch #7 aaa",
@@ -147,24 +147,24 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND    NUMBER    TITLE         SEEN              DECISION                                            RESULT
-issue   #1        -             2026-01-01 11:00  spawn issue worker                                  done
-issue   #2        -             -                 spawn stack worker: #3, #4                          done
-issue   #5        -             -                 close parent: #3, #4                                done
-issue   #6        -             2026-01-02 06:06  skip: awaiting sign-off                             -
-pr      #7        Add widgets   -                 merge                                               done
-pr      #8        Fix gadgets   -                 merge stacked                                       done
-pr      #9        -             -                 mark ready                                          done
-pr      #10       -             -                 spawn PR worker: CI failed                          done
-branch  claude/a  -             -                 delete                                              done
-pr      #12       Re-review me  -                 request re-review                                   done
-pr      #13       -             -                 retarget: main                                      done
-pr      #14       Draft one     -                 merge                                               done
-pr      #15       Draft two     -                 merge stacked                                       done
-pr      #16       -             -                 report failed worker: exit status 1, log pr-16.log  done
-branch  main      -             -                 open issue: test                                    done
-pr      #7        Add widgets   -                 update branch                                       done
-issue   #17       -             -                 create sub-issues: One, Two                         done
+	table := `KIND    NUMBER    TITLE         SEEN              DECISION                             RESULT
+issue   #1        -             2026-01-01 11:00  spawn issue worker                   done
+issue   #2        -             -                 spawn stack worker: #3, #4           done
+issue   #5        -             -                 close parent: #3, #4                 done
+issue   #6        -             2026-01-02 06:06  skip: awaiting sign-off              -
+pr      #7        Add widgets   -                 merge                                done
+pr      #8        Fix gadgets   -                 merge stacked                        done
+pr      #9        -             -                 mark ready                           done
+pr      #10       -             -                 spawn PR worker: CI failed           done
+branch  claude/a  -             -                 delete                               done
+pr      #12       Re-review me  -                 request re-review                    done
+pr      #13       -             -                 retarget: main                       done
+pr      #14       Draft one     -                 merge                                done
+pr      #15       Draft two     -                 merge stacked                        done
+pr      #16       -             -                 report failed worker: exit status 1  done
+branch  main      -             -                 open issue: test                     done
+pr      #7        Add widgets   -                 update branch                        done
+issue   #17       -             -                 create sub-issues: One, Two          done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

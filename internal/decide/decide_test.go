@@ -61,6 +61,20 @@ func TestPRWorkerStacked(t *testing.T) {
 	}
 }
 
+func TestReportFailedCarriesSession(t *testing.T) {
+	s := Snapshot{Trusted: []string{"owner"}, Issues: []Issue{{Number: 1, Author: "owner", Ready: true}}}
+	for output, want := range map[string]string{
+		"":                              "",
+		"did things\nwith ``` inside\n": "<details>\n<summary>Worker session</summary>\n\n````\ndid things\nwith ``` inside\n````\n\n</details>",
+	} {
+		r := Running{Failed: []Failed{{Kind: "issue", Number: 1, State: "comment 0, PRs [], sub-issues 0", Status: "exit status 0", Output: output}}}
+		d := Decide(s, r)[0]
+		if d.Action != ReportFailed || d.Detail != "exit status 0" || d.Body != want {
+			t.Errorf("output %q: decision = %+v, want body %q", output, d, want)
+		}
+	}
+}
+
 func TestGolden(t *testing.T) {
 	snaps, err := filepath.Glob("testdata/*/snapshot.yaml")
 	if err != nil {

@@ -311,10 +311,7 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 			o = Output{}
 		}
 	}
-	marker := ""
-	if !seen.IsZero() {
-		marker = "\n\n" + decide.SeenMarker(seen)
-	}
+	marker := "\n\n" + decide.SeenMarker(seen)
 	ctx := context.Background()
 	reviewed := false
 	if o.Review != nil {

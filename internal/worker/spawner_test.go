@@ -266,6 +266,8 @@ func TestSpawnDiscussionWorkerKeyedByIssue(t *testing.T) {
 
 const writeOut = `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"comments":[{"number":7,"body":"hi"}],"replies":[{"thread":"RT_1","body":"done","resolve":true}]}' > .ratchet/out.json`
 
+const zeroMarker = "\n\n<!-- ratchet:seen:0001-01-01T00:00:00Z -->"
+
 func TestSpawnPostsOutput(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
@@ -275,7 +277,7 @@ func TestSpawnPostsOutput(t *testing.T) {
 	}
 	wait(t, s)
 	cs, rs := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: hi"}) || !reflect.DeepEqual(rs, []string{"RT_1: done resolve=true"}) {
+	if !reflect.DeepEqual(cs, []string{"#7: hi" + zeroMarker}) || !reflect.DeepEqual(rs, []string{"RT_1: done" + zeroMarker + " resolve=true"}) {
 		t.Errorf("comments = %v, replies = %v", cs, rs)
 	}
 }
@@ -289,7 +291,7 @@ func TestSpawnDiscussionMarksComments(t *testing.T) {
 	}
 	wait(t, s)
 	cs, _ := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: hi\n\n" + decide.DiscussionMarker}) {
+	if !reflect.DeepEqual(cs, []string{"#7: hi\n\n" + decide.DiscussionMarker + zeroMarker}) {
 		t.Errorf("comments = %v", cs)
 	}
 }
@@ -341,7 +343,7 @@ func TestSpawnProposesSubIssues(t *testing.T) {
 		t.Errorf("unready = %v", unready)
 	}
 	cs, _ := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: Decomposed.\n\n" + proposed}) {
+	if !reflect.DeepEqual(cs, []string{"#7: Decomposed.\n\n" + proposed + zeroMarker}) {
 		t.Errorf("comments = %v", cs)
 	}
 }
@@ -356,7 +358,7 @@ func TestSpawnProposesSubIssuesWithoutComment(t *testing.T) {
 	}
 	wait(t, s)
 	cs, _ := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: " + proposed}) {
+	if !reflect.DeepEqual(cs, []string{"#7: " + proposed + zeroMarker}) {
 		t.Errorf("comments = %v", cs)
 	}
 }
@@ -374,7 +376,7 @@ func TestSpawnOpensFollowUpIssues(t *testing.T) {
 		t.Errorf("issues = %v", is)
 	}
 	cs, _ := p.posted()
-	if !reflect.DeepEqual(cs, []string{"#7: Done.", "#7: Opened follow-up issues: #101, #102"}) {
+	if !reflect.DeepEqual(cs, []string{"#7: Done." + zeroMarker, "#7: Opened follow-up issues: #101, #102" + zeroMarker}) {
 		t.Errorf("comments = %v", cs)
 	}
 }
@@ -429,23 +431,27 @@ func TestSpawnPostsSeenMarker(t *testing.T) {
 	}
 }
 
-func TestSpawnPostsNothing(t *testing.T) {
-	for name, script := range map[string]string{
-		"on failure":    writeOut + "; exit 1",
-		"malformed":     `cat > /dev/null; mkdir -p .ratchet; echo '{"unknown": []}' > .ratchet/out.json`,
-		"number denied": `cat > /dev/null; mkdir -p .ratchet; echo '{"comments":[{"number":9,"body":"hi"}]}' > .ratchet/out.json`,
-		"no file":       `cat > /dev/null`,
+func TestSpawnFallbackComment(t *testing.T) {
+	for name, tc := range map[string]struct {
+		script string
+		want   []string
+	}{
+		"on failure":    {writeOut + "; exit 1", nil},
+		"malformed":     {`cat > /dev/null; mkdir -p .ratchet; echo '{"unknown": []}' > .ratchet/out.json; echo 'Did the thing'`, []string{"#7: Did the thing" + zeroMarker}},
+		"number denied": {`cat > /dev/null; mkdir -p .ratchet; echo '{"comments":[{"number":9,"body":"hi"}]}' > .ratchet/out.json; echo 'Did the thing'`, []string{"#7: Did the thing" + zeroMarker}},
+		"no file":       {`cat > /dev/null; echo 'Did the thing'`, []string{"#7: Did the thing" + zeroMarker}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, _ := setup(t)
 			p := &poster{}
-			s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+			s := New(w, []string{"sh", "-c", tc.script}, 2, prompt, p)
 			if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 				t.Fatal(err)
 			}
 			wait(t, s)
-			if cs, rs := p.posted(); len(cs)+len(rs) != 0 {
-				t.Errorf("comments = %v, replies = %v, want none", cs, rs)
+			cs, rs := p.posted()
+			if !reflect.DeepEqual(cs, tc.want) || len(rs) != 0 {
+				t.Errorf("comments = %v, replies = %v, want %v", cs, rs, tc.want)
 			}
 		})
 	}

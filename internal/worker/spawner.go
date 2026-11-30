@@ -428,7 +428,7 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 		return err
 	}
 	if p.Spec.Head != "" {
-		if p.Spec.Stacked {
+		if len(p.Spec.Stack) > 0 {
 			if err := s.rebaseStack(ctx, dir, p, log); err != nil {
 				return err
 			}

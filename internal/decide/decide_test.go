@@ -56,7 +56,7 @@ func TestPRWorkerStacked(t *testing.T) {
 		{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "failure"},
 		{Number: 11, Author: "owner", Head: "b", Base: "a", CI: "failure"},
 	}}
-	if d := Decide(stacked, Running{})[0]; d.Action != "spawn PR worker" || !d.Stacked {
+	if d := Decide(stacked, Running{})[0]; d.Action != "spawn PR worker" || !d.Stacked || !reflect.DeepEqual(d.Adopt, []string{"a", "b"}) {
 		t.Errorf("stacked decision = %+v", d)
 	}
 }

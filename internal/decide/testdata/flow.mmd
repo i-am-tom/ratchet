@@ -126,7 +126,7 @@ flowchart TD
   subgraph pr
     pr_start([pr])
     pr0("skip(#quot;awaiting review#quot;)")
-    pr1("Decision{Action: SpawnPR, Detail: #quot;changes requested#quot;, Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}")
+    pr1("s.spawnPR(p, #quot;changes requested#quot;)")
     pr2{"s.changesRequestedByBot(p)"}
     pr2 -->|yes| pr1
     pr2 -->|no| pr0
@@ -180,7 +180,7 @@ flowchart TD
     pr27{"p.Mergeable == #quot;no#quot;"}
     pr27 -->|yes| pr26
     pr27 -->|no| pr25
-    pr28["d := Decision{Action: SpawnPR, Detail: strings.Join(why, #quot;, #quot;), Stacked: s.above(p) #gt;= 0 || s.below(p) #gt;= 0}"]
+    pr28["d := s.spawnPR(p, strings.Join(why, #quot;, #quot;))"]
     pr28 --> pr27
     pr29{"len(why) #gt; 0"}
     pr29 -->|yes| pr28

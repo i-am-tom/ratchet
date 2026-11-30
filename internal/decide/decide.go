@@ -493,7 +493,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return Decision{Action: Retarget, Detail: s.mergedBase(p)}
 	}
 	if why := s.outstanding(p); len(why) > 0 {
-		d := Decision{Action: SpawnPR, Detail: strings.Join(why, ", "), Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+		d := s.spawnPR(p, strings.Join(why, ", "))
 		if p.Mergeable == "no" {
 			for k, n := s.above(p), 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
 				d.Covers = append(d.Covers, s.PRs[k].Number)
@@ -529,7 +529,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return Decision{Action: SpawnReview}
 	}
 	if s.changesRequestedByBot(p) {
-		return Decision{Action: SpawnPR, Detail: "changes requested", Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+		return s.spawnPR(p, "changes requested")
 	}
 	return skip("awaiting review")
 }
@@ -649,6 +649,21 @@ func rank(d Decision, depth int) int {
 		return depth
 	}
 	return depth + 1<<30
+}
+
+func (s Snapshot) spawnPR(p PR, detail string) Decision {
+	d := Decision{Action: SpawnPR, Detail: detail}
+	if s.above(p) < 0 && s.below(p) < 0 {
+		return d
+	}
+	for j, n := s.below(p), 0; j >= 0 && n < len(s.PRs); j, n = s.below(s.PRs[j]), n+1 {
+		p = s.PRs[j]
+	}
+	d.Stacked, d.Adopt = true, []string{p.Head}
+	for k, n := s.above(p), 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
+		d.Adopt = append(d.Adopt, s.PRs[k].Head)
+	}
+	return d
 }
 
 func (s Snapshot) below(p PR) int {

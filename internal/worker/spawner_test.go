@@ -426,13 +426,14 @@ func bodyScript(t *testing.T, content string) string {
 func TestShipOpensPRWithScriptBody(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
-	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Add the thing'"}, 2, issuePrompt, p)
-	s.PRBody = bodyScript(t, `echo "Changes against $1 in $(basename "$PWD")."`)
+	worker := `cat > /dev/null; touch new.go; mkdir -p .ratchet; printf '{"description":"Adds the thing."}' > .ratchet/out.json; echo 'Add the thing'`
+	s := New(w, []string{"sh", "-c", worker}, 2, issuePrompt, p)
+	s.PRBody = bodyScript(t, `echo "$RATCHET_PR_DESCRIPTION Changes against $1 in $(basename "$PWD")."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	want := []string{"claude/issue-7-thing -> main: Add the thing: Changes against main in issue-7.\n\nCloses #7"}
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Adds the thing. Changes against main in issue-7.\n\nCloses #7"}
 	if !reflect.DeepEqual(p.opened(), want) {
 		t.Errorf("prs = %v, want %v", p.opened(), want)
 	}

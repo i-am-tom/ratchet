@@ -6,7 +6,7 @@ Last comment seen: 1001. Address comments up to and including it; newer ones are
 1. The issue and its comments, up to the last comment seen, are included below.
 2. If the issue is too ambiguous to implement, write a comment on #7 with specific questions to .ratchet/out.json and exit without opening a PR.
 3. If the task is too large for one reviewable PR, decompose it instead: list sub-issues ordered by dependency in the sub_issues field of .ratchet/out.json, like {"sub_issues": [{"title": "...", "body": "..."}]}; Ratchet appends them to your comment on #7 as a proposal, and creates them in order (each prefixed with "Part of #7" and linked as a sub-issue of #7) only once the owner approves the proposal by adding the `ready` label to #7. Write one comment on #7 with any open questions, each with a proposed default. Exit without opening a PR.
-4. Otherwise, implement the change with tests on the branch already checked out for you. Don't commit or push: when you exit, Ratchet commits your changes, pushes them and opens a draft PR closing #7.
+4. Otherwise, implement the change with tests on the branch already checked out for you. Don't commit or push: when you exit, Ratchet commits your changes, pushes them and opens a draft PR closing #7. Write a brief description of your change (a few sentences at most) to the description field of .ratchet/out.json; if the repository configures a PR description script, Ratchet passes it to the script as $RATCHET_PR_DESCRIPTION.
 5. Exit.
 
 Throughout:

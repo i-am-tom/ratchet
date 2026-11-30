@@ -1,0 +1,4 @@
+repo: a/b
+worker:
+  command: [claude]
+pr_body: scripts/unexec

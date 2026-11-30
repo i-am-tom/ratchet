@@ -100,8 +100,12 @@ func Load(path string) (*Config, error) {
 		if !filepath.IsAbs(f.PRBody) {
 			f.PRBody = filepath.Join(filepath.Dir(path), f.PRBody)
 		}
-		if _, err := os.Stat(f.PRBody); err != nil {
+		info, err := os.Stat(f.PRBody)
+		if err != nil {
 			return nil, fmt.Errorf("pr_body: %w", err)
+		}
+		if info.IsDir() || info.Mode().Perm()&0o111 == 0 {
+			return nil, fmt.Errorf("pr_body: %s is not an executable file", f.PRBody)
 		}
 	}
 

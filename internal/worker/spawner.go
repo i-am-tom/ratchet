@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -391,7 +392,9 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 			for _, m := range p.Numbers[1:] {
 				body += fmt.Sprintf("\n\nCloses #%d", m)
 			}
-			return s.poster.EditPRBody(ctx, n, body)
+			if err := s.poster.EditPRBody(ctx, n, body); err != nil {
+				fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
+			}
 		}
 		return nil
 	}
@@ -416,12 +419,25 @@ func (s *Spawner) prBody(ctx context.Context, dir, base string, log io.Writer) s
 	cmd := exec.CommandContext(ctx, s.PRBody, base)
 	cmd.Dir = dir
 	cmd.Stderr = log
+	cmd.Env = append(os.Environ(), "RATCHET_PR_DESCRIPTION="+description(dir))
 	out, err := cmd.Output()
 	if err != nil {
 		fmt.Fprintf(log, "ratchet: pr_body %s: %v\n", s.PRBody, err)
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+func description(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
+	if err != nil {
+		return ""
+	}
+	var o struct {
+		Description string `json:"description"`
+	}
+	json.Unmarshal(data, &o)
+	return o.Description
 }
 
 func (s *Spawner) resumed(ctx context.Context, dir string) bool {

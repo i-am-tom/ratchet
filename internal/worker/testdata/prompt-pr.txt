@@ -5,7 +5,7 @@ Outstanding: CI failed, conflicts, new comment
 Last comment seen: 1004. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
-2. The PR's head branch is checked out in your worktree, rebased onto main. Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch.
+2. The PR's head branch is checked out in your worktree, rebased onto main. Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch. Write a brief description of your change (a few sentences at most) to the description field of .ratchet/out.json; if the repository configures a PR description script, Ratchet passes it to the script as $RATCHET_PR_DESCRIPTION.
 3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green. Don't fix failures that also happen on main without this PR's changes: those aren't this PR's to fix, so leave them and report them in a comment on the PR through .ratchet/out.json instead.
 4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads your changes address.
 5. Exit.

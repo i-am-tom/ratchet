@@ -9,11 +9,12 @@ import (
 )
 
 type Output struct {
-	Comments  []OutputComment  `json:"comments"`
-	Replies   []OutputReply    `json:"replies"`
-	IssueBody string           `json:"issue_body"`
-	SubIssues []OutputSubIssue `json:"sub_issues"`
-	Review    *OutputReview    `json:"review"`
+	Comments    []OutputComment  `json:"comments"`
+	Replies     []OutputReply    `json:"replies"`
+	IssueBody   string           `json:"issue_body"`
+	SubIssues   []OutputSubIssue `json:"sub_issues"`
+	Review      *OutputReview    `json:"review"`
+	Description string           `json:"description"`
 }
 
 type OutputReview struct {

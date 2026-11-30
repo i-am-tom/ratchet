@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +30,7 @@ type Poster interface {
 	EditIssueBody(ctx context.Context, n int, body string) error
 	RemoveReady(ctx context.Context, n int) error
 	CreatePR(ctx context.Context, head, base, title, body string) error
+	EditPRBody(ctx context.Context, n int, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
 }
 
@@ -36,6 +38,7 @@ type Spawner struct {
 	Exited chan struct{}
 	Now    func() time.Time
 	Stderr io.Writer
+	PRBody string
 
 	worktrees   Worktrees
 	command     []string
@@ -379,9 +382,21 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 			if err := s.rebaseStack(ctx, dir, p, log); err != nil {
 				return err
 			}
+			// gh stack may maintain the PR body itself; don't overwrite it.
 			return s.worktrees.gh(ctx, dir, "stack", "push")
 		}
-		return git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head)
+		if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {
+			return err
+		}
+		if body := s.prBody(ctx, dir, p.Spec.Base, log); body != "" {
+			for _, m := range p.Numbers[1:] {
+				body += fmt.Sprintf("\n\nCloses #%d", m)
+			}
+			if err := s.poster.EditPRBody(ctx, n, body); err != nil {
+				fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
+			}
+		}
+		return nil
 	}
 	if !committed && !s.resumed(ctx, dir) {
 		return nil
@@ -389,7 +404,40 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 	if err := git(ctx, dir, "push", "--force-with-lease", "-u", "origin", p.Spec.Branch); err != nil {
 		return err
 	}
-	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, subject(logPath, p.Title), fmt.Sprintf("Closes #%d", n))
+	title := subject(logPath, p.Title)
+	body := fmt.Sprintf("Closes #%d", n)
+	if b := s.prBody(ctx, dir, s.worktrees.Branch, log); b != "" {
+		body = b + "\n\n" + body
+	}
+	return s.poster.CreatePR(ctx, p.Spec.Branch, s.worktrees.Branch, title, body)
+}
+
+func (s *Spawner) prBody(ctx context.Context, dir, base string, log io.Writer) string {
+	if s.PRBody == "" {
+		return ""
+	}
+	cmd := exec.CommandContext(ctx, s.PRBody, base)
+	cmd.Dir = dir
+	cmd.Stderr = log
+	cmd.Env = append(os.Environ(), "RATCHET_PR_DESCRIPTION="+description(dir))
+	out, err := cmd.Output()
+	if err != nil {
+		fmt.Fprintf(log, "ratchet: pr_body %s: %v\n", s.PRBody, err)
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func description(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
+	if err != nil {
+		return ""
+	}
+	var o struct {
+		Description string `json:"description"`
+	}
+	json.Unmarshal(data, &o)
+	return o.Description
 }
 
 func (s *Spawner) resumed(ctx context.Context, dir string) bool {

@@ -83,6 +83,13 @@ func TestSnapshotPRs(t *testing.T) {
 	}
 }
 
+func TestToPRClosedBy(t *testing.T) {
+	d, err := toPR(pr{Number: 10, Body: "Stuff\n\nClosed by #9"})
+	if err != nil || !reflect.DeepEqual(d.ClosedBy, []int{9}) {
+		t.Errorf("ClosedBy = %v, err = %v", d.ClosedBy, err)
+	}
+}
+
 func TestCI(t *testing.T) {
 	for state, want := range map[string]string{
 		"SUCCESS":  "success",

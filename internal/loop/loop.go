@@ -22,6 +22,7 @@ type Adapter interface {
 	MergeStacked(ctx context.Context, pr int, sha string) error
 	UpdateBranch(ctx context.Context, pr int, sha string) error
 	CloseParent(ctx context.Context, issue int, summary string) error
+	CloseRedundant(ctx context.Context, n int, target string) error
 	DeleteBranch(ctx context.Context, branch string) error
 	Retarget(ctx context.Context, pr int, base string) error
 	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
@@ -109,6 +110,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.RequestReReview(ctx, d.Number, v.ID, v.Commit, p.SHA)
 	case decide.CloseParent:
 		return a.CloseParent(ctx, d.Number, d.Detail)
+	case decide.CloseRedundant:
+		return a.CloseRedundant(ctx, d.Number, d.Detail)
 	case decide.CreateSubIssues:
 		var created []string
 		var errs []error

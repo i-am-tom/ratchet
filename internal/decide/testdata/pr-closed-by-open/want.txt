@@ -1,0 +1,2 @@
+issue #1: spawn issue worker
+pr #10: skip: closed by #1 (open)

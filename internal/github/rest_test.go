@@ -253,6 +253,51 @@ func TestAddBlockedBy(t *testing.T) {
 	)
 }
 
+func TestAddClosedBy(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.AddClosedBy(context.Background(), 7, 52) },
+		"issue_body.json", "mutation.json", "created_issue.json", "mutation.json")
+	expect(t, bodies,
+		[]string{`GET /repos/acme/widgets/issues/7 `},
+		[]string{`PATCH /repos/acme/widgets/issues/7 `, `{"body":"An issue.\n\nClosed by #52"}`},
+		[]string{`GET /repos/acme/widgets/issues/52 `},
+		[]string{`POST /repos/acme/widgets/issues/7/dependencies/blocked_by `, `{"issue_id":99001}`},
+	)
+}
+
+func TestAddClosedByOnPR(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.AddClosedBy(context.Background(), 7, 52) },
+		"pr_body.json", "mutation.json")
+	expect(t, bodies,
+		[]string{`GET /repos/acme/widgets/issues/7 `},
+		[]string{`PATCH /repos/acme/widgets/issues/7 `, `{"body":"A PR.\n\nClosed by #52"}`},
+	)
+}
+
+func TestAddClosedByPRTarget(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.AddClosedBy(context.Background(), 7, 40) },
+		"issue_body.json", "mutation.json", "pr_body.json")
+	expect(t, bodies,
+		[]string{`GET /repos/acme/widgets/issues/7 `},
+		[]string{`PATCH /repos/acme/widgets/issues/7 `, `{"body":"An issue.\n\nClosed by #40"}`},
+		[]string{`GET /repos/acme/widgets/issues/40 `},
+	)
+}
+
+func TestAddClosedByAlreadyApplied(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.AddClosedBy(context.Background(), 7, 52) },
+		"issue_body_closed_by.json")
+	expect(t, bodies, []string{`GET /repos/acme/widgets/issues/7 `})
+}
+
+func TestCloseRedundant(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.CloseRedundant(context.Background(), 7, "#52") },
+		"comment.json", "mutation.json")
+	expect(t, bodies,
+		[]string{`POST /repos/acme/widgets/issues/7/comments `, `"body":"#52 is resolved, so this is no longer needed.` + footer},
+		[]string{`PATCH /repos/acme/widgets/issues/7 `, `{"state":"closed"}`},
+	)
+}
+
 func TestRemoveReady(t *testing.T) {
 	bodies := act(t, func(c *Client) error { return c.RemoveReady(context.Background(), 7) }, "mutation.json")
 	expect(t, bodies, []string{`DELETE /repos/acme/widgets/issues/7/labels/ready `})

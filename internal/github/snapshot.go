@@ -159,6 +159,7 @@ func toIssue(i issue) (decide.Issue, error) {
 	}
 	is.PRs = open(i.ClosedByPullRequestsReferences)
 	is.BlockedBy = open(i.BlockedBy)
+	is.ClosedBy = decide.ParseClosedBy(i.Body)
 	return is, nil
 }
 

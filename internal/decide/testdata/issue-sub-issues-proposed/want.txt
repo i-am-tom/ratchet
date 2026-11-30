@@ -1,6 +1,6 @@
 issue #1: skip: sub-issues awaiting approval (seen 10)
 issue #2: create sub-issues: One, Two (seen 20)
-issue #3: spawn discussion worker (seen 31)
+issue #3: spawn discussion worker, removes ready on comment (seen 31)
 issue #4: skip: waiting on answer (seen 41)
 issue #5: skip: worker running (seen 50)
 issue #6: spawn issue worker

@@ -1,10 +1,9 @@
-# A trusted issue comment that predates the PR was handled by the issue worker that opened it; a later one spawns
+# A trusted closing-issue comment spawns unless a seen marker covers it
 bot: ratchet-bot
 trusted: [owner]
 prs:
   - number: 1
     author: ratchet-bot
-    created: 2026-01-01T12:00:00Z
     base: main
     head: a
     ci: success
@@ -15,9 +14,12 @@ prs:
           - id: 11
             author: owner
             at: 2026-01-01T09:00:00Z
+          - id: 12
+            author: ratchet-bot
+            body: "Opened a PR. <!-- ratchet:seen:2026-01-01T09:00:00Z -->"
+            at: 2026-01-01T10:00:00Z
   - number: 2
     author: ratchet-bot
-    created: 2026-01-01T12:00:00Z
     base: main
     head: b
     ci: success
@@ -26,5 +28,9 @@ prs:
       - number: 6
         comments:
           - id: 20
+            author: ratchet-bot
+            body: "Opened a PR. <!-- ratchet:seen:2026-01-01T08:00:00Z -->"
+            at: 2026-01-01T10:00:00Z
+          - id: 21
             author: owner
-            at: 2026-01-01T13:00:00Z
+            at: 2026-01-01T11:00:00Z

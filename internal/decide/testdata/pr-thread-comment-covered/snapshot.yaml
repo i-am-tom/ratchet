@@ -1,0 +1,21 @@
+# A seen marker on a PR comment covers an unresolved thread comment it postdates
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    comments:
+      - id: 10
+        author: ratchet-bot
+        body: "Done. <!-- ratchet:seen:2026-01-01T11:00:00Z -->"
+        at: 2026-01-01T12:00:00Z
+    threads:
+      - resolved: false
+        comments:
+          - id: 20
+            author: owner
+            at: 2026-01-01T11:00:00Z

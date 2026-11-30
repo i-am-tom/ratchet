@@ -379,6 +379,56 @@ func TestSpawnOpensFollowUpIssues(t *testing.T) {
 	}
 }
 
+func TestSpawnPostsSeenMarker(t *testing.T) {
+	given := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number, 9},
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	marker := "\n\n<!-- ratchet:seen:2026-11-30T09:31:00Z -->"
+	for name, tc := range map[string]struct {
+		script      string
+		want        []string
+		wantReplies []string
+	}{
+		"marker on comment": {writeOut, []string{"#7: hi" + marker}, []string{"RT_1: done" + marker + " resolve=true"}},
+		"fallback without out.json": {
+			`cat > /dev/null; echo noise; echo 'Did the thing'`,
+			[]string{"#7: Did the thing" + marker},
+			nil,
+		},
+		"fallback when target not commented on": {
+			`cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"comments":[{"number":9,"body":"hi"}]}' > .ratchet/out.json; echo 'Did the thing'`,
+			[]string{"#9: hi" + marker, "#7: Did the thing" + marker},
+			nil,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			p := &poster{}
+			s := New(w, []string{"sh", "-c", tc.script}, 2, given, p)
+			d := decide.Decision{
+				Kind:        "issue",
+				Number:      7,
+				Action:      "spawn issue worker",
+				LastComment: time.Date(2026, 11, 30, 9, 31, 0, 0, time.UTC),
+			}
+			if err := s.Spawn(context.Background(), d); err != nil {
+				t.Fatal(err)
+			}
+			wait(t, s)
+			cs, rs := p.posted()
+			if !reflect.DeepEqual(cs, tc.want) {
+				t.Errorf("comments = %q, want %q", cs, tc.want)
+			}
+			if !reflect.DeepEqual(rs, tc.wantReplies) {
+				t.Errorf("replies = %q, want %q", rs, tc.wantReplies)
+			}
+		})
+	}
+}
+
 func TestSpawnPostsNothing(t *testing.T) {
 	for name, script := range map[string]string{
 		"on failure":    writeOut + "; exit 1",

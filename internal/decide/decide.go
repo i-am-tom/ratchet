@@ -156,7 +156,7 @@ type Decision struct {
 	Detail      string
 	Reason      string
 	Body        string
-	LastComment int64
+	LastComment time.Time
 	State       string
 	Adopt       []string
 	Stacked     bool
@@ -184,8 +184,8 @@ func (d Decision) String() string {
 	if d.Action == SpawnDiscussion && d.RemoveReady {
 		s += ", removes ready on comment"
 	}
-	if d.LastComment != 0 {
-		s += fmt.Sprintf(" (seen %d)", d.LastComment)
+	if !d.LastComment.IsZero() {
+		s += " (seen " + d.LastComment.UTC().Format(time.RFC3339) + ")"
 	}
 	return s
 }
@@ -198,7 +198,7 @@ func Decide(s Snapshot, r Running) []Decision {
 	ds = append(ds, s.tasks()...)
 	for _, i := range s.Issues {
 		d := s.failed(r, "issue", i.Number, issue(s, r, i))
-		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).ID
+		d.Kind, d.Number, d.LastComment = "issue", i.Number, s.last(i.Comments).At
 		ds = append(ds, d)
 	}
 	prs := make([]Decision, len(s.PRs))
@@ -209,7 +209,7 @@ func Decide(s Snapshot, r Running) []Decision {
 	s.oneMergePerBase(prs)
 	for k, p := range s.PRs {
 		d := s.carryApproval(p, prs[k])
-		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).ID
+		d.Kind, d.Number, d.LastComment = "pr", p.Number, s.lastPR(p).At
 		ds = append(ds, d)
 	}
 	for _, p := range s.Merged {
@@ -351,14 +351,11 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 }
 
 func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
-	c := s.last(i.Comments)
-	if c.Author == "" && s.awaitingSignOff(i) {
-		c.Author = i.Author
-	}
-	switch {
-	case !s.trusted(c.Author):
+	_, ok := s.pending(i.Comments, s.seen(i.Comments))
+	if !ok && !(s.last(i.Comments).Author == "" && s.awaitingSignOff(i) && s.trusted(i.Author)) {
 		return d
-	case slices.Contains(r.Issues, i.Number):
+	}
+	if slices.Contains(r.Issues, i.Number) {
 		return skip("worker running")
 	}
 	return Decision{Action: SpawnDiscussion, RemoveReady: !i.Ready}
@@ -370,7 +367,11 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 
 func (s Snapshot) unanswered(i Issue) bool {
 	c := s.last(i.Comments)
-	return c.Author == s.Bot && c.At.After(i.ReadyAt) && !strings.Contains(c.Body, DiscussionMarker)
+	if c.Author != s.Bot || !c.At.After(i.ReadyAt) || strings.Contains(c.Body, DiscussionMarker) {
+		return false
+	}
+	_, ok := s.pending(i.Comments, s.seen(i.Comments))
+	return !ok
 }
 
 func parent(s Snapshot, r Running, i Issue) Decision {
@@ -559,6 +560,11 @@ func (s Snapshot) outstanding(p PR) []string {
 	if p.Mergeable == "no" {
 		why = append(why, "conflicts")
 	}
+	all := p.comments()
+	for _, i := range p.Closes {
+		all = append(all, i.Comments...)
+	}
+	seen := s.seen(all)
 	convos := [][]Comment{p.Comments}
 	for _, t := range p.Threads {
 		if !t.Resolved {
@@ -566,13 +572,13 @@ func (s Snapshot) outstanding(p PR) []string {
 		}
 	}
 	for _, cs := range convos {
-		if c := s.last(cs); s.trusted(c.Author) && c.Author != s.Bot {
+		if _, ok := s.pending(cs, seen); ok {
 			return append(why, "new comment")
 		}
 	}
 	for _, i := range p.Closes {
 		// A comment that predates the PR was handled by the issue worker that opened it.
-		if c := s.last(i.Comments); s.trusted(c.Author) && c.Author != s.Bot && c.At.After(p.CreatedAt) {
+		if c, ok := s.pending(i.Comments, seen); ok && c.At.After(p.CreatedAt) {
 			return append(why, "new comment")
 		}
 	}

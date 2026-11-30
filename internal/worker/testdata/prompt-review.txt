@@ -1,7 +1,7 @@
 You are a review worker in o/r.
 
 PR: #12
-Last comment seen: 1004. Address comments up to and including it; newer ones are for the next iteration.
+Last comment seen: 2026-11-02 10:00. Address comments up to and including it; newer ones are for the next iteration.
 
 1. The PR, its diff, its unresolved review threads and the conversations of the issues it closes (up to the last comment seen) are included below.
 2. The PR's head is checked out in your worktree so you can read the code around the diff. Don't edit anything: Ratchet discards a review worker's changes.

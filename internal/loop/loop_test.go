@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
@@ -95,10 +96,10 @@ var snap = decide.Snapshot{Trusted: []string{"owner"}, PRs: []decide.PR{
 }}
 
 var decisions = []decide.Decision{
-	{Kind: "issue", Number: 1, Action: "spawn issue worker", LastComment: 11},
+	{Kind: "issue", Number: 1, Action: "spawn issue worker", LastComment: time.Date(2026, 1, 1, 11, 0, 0, 0, time.UTC)},
 	{Kind: "issue", Number: 2, Action: "spawn stack worker", Detail: "#3, #4"},
 	{Kind: "issue", Number: 5, Action: "close parent", Detail: "#3, #4"},
-	{Kind: "issue", Number: 6, Action: "skip", Detail: "awaiting sign-off", LastComment: 66},
+	{Kind: "issue", Number: 6, Action: "skip", Detail: "awaiting sign-off", LastComment: time.Date(2026, 1, 2, 6, 6, 0, 0, time.UTC)},
 	{Kind: "pr", Number: 7, Action: "merge"},
 	{Kind: "pr", Number: 8, Action: "merge stacked"},
 	{Kind: "pr", Number: 9, Action: "mark ready"},
@@ -146,24 +147,24 @@ func TestPerformActsOnEveryDecision(t *testing.T) {
 	if !slices.Equal(f.calls, want) {
 		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
-	table := `KIND    NUMBER    TITLE         SEEN  DECISION                                            RESULT
-issue   #1        -             11    spawn issue worker                                  done
-issue   #2        -             -     spawn stack worker: #3, #4                          done
-issue   #5        -             -     close parent: #3, #4                                done
-issue   #6        -             66    skip: awaiting sign-off                             -
-pr      #7        Add widgets   -     merge                                               done
-pr      #8        Fix gadgets   -     merge stacked                                       done
-pr      #9        -             -     mark ready                                          done
-pr      #10       -             -     spawn PR worker: CI failed                          done
-branch  claude/a  -             -     delete                                              done
-pr      #12       Re-review me  -     request re-review                                   done
-pr      #13       -             -     retarget: main                                      done
-pr      #14       Draft one     -     merge                                               done
-pr      #15       Draft two     -     merge stacked                                       done
-pr      #16       -             -     report failed worker: exit status 1, log pr-16.log  done
-branch  main      -             -     open issue: test                                    done
-pr      #7        Add widgets   -     update branch                                       done
-issue   #17       -             -     create sub-issues: One, Two                         done
+	table := `KIND    NUMBER    TITLE         SEEN              DECISION                                            RESULT
+issue   #1        -             2026-01-01 11:00  spawn issue worker                                  done
+issue   #2        -             -                 spawn stack worker: #3, #4                          done
+issue   #5        -             -                 close parent: #3, #4                                done
+issue   #6        -             2026-01-02 06:06  skip: awaiting sign-off                             -
+pr      #7        Add widgets   -                 merge                                               done
+pr      #8        Fix gadgets   -                 merge stacked                                       done
+pr      #9        -             -                 mark ready                                          done
+pr      #10       -             -                 spawn PR worker: CI failed                          done
+branch  claude/a  -             -                 delete                                              done
+pr      #12       Re-review me  -                 request re-review                                   done
+pr      #13       -             -                 retarget: main                                      done
+pr      #14       Draft one     -                 merge                                               done
+pr      #15       Draft two     -                 merge stacked                                       done
+pr      #16       -             -                 report failed worker: exit status 1, log pr-16.log  done
+branch  main      -             -                 open issue: test                                    done
+pr      #7        Add widgets   -                 update branch                                       done
+issue   #17       -             -                 create sub-issues: One, Two                         done
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)

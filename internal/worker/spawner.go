@@ -167,7 +167,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			if serr := s.ship(context.Background(), dir, path, d.Number, prompt, log); serr != nil {
 				fmt.Fprintf(log, "ratchet: %v\n", serr)
 				werr = serr
-			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, d.RemoveReady, log); prompt.NeedsReview && !reviewed {
+			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, d.RemoveReady, d.LastComment, subject(path, prompt.Title), log); prompt.NeedsReview && !reviewed {
 				werr = errors.New("no review posted")
 				fmt.Fprintf(log, "ratchet: %v\n", werr)
 			}
@@ -194,7 +194,7 @@ func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p
 	}
 	go func() {
 		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: path, Status: "exit status 0"}
-		werr := s.stack(context.Background(), dir, path, p, log)
+		werr := s.stack(context.Background(), dir, path, p, d.LastComment, log)
 		if werr != nil {
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
@@ -204,7 +204,7 @@ func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p
 	return nil
 }
 
-func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, log *os.File) error {
+func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, seen time.Time, log *os.File) error {
 	if len(p.Adopt) > 0 {
 		if err := s.worktrees.gh(ctx, dir, append([]string{"stack", "init", "--adopt"}, p.Adopt...)...); err != nil {
 			return err
@@ -215,7 +215,7 @@ func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, lo
 	} else if err := s.worktrees.gh(ctx, dir, "stack", "init", p.Layers[0].Branch); err != nil {
 		return err
 	}
-	done, err := s.layers(ctx, dir, logPath, p, log)
+	done, err := s.layers(ctx, dir, logPath, p, seen, log)
 	if done == 0 {
 		return err
 	}
@@ -230,7 +230,7 @@ func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, lo
 	return err
 }
 
-func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, log *os.File) (int, error) {
+func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, seen time.Time, log *os.File) (int, error) {
 	for i, l := range p.Layers {
 		text, err := l.Render()
 		if err != nil {
@@ -256,7 +256,7 @@ func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, l
 		if _, err := s.commit(ctx, dir, logPath, l.Title); err != nil {
 			return i, err
 		}
-		s.post(dir, l.Number, p.Numbers, false, false, log)
+		s.post(dir, l.Number, p.Numbers, false, false, seen, subject(logPath, l.Title), log)
 		os.Remove(filepath.Join(dir, ".ratchet", "out.json"))
 	}
 	return len(p.Layers), nil
@@ -287,19 +287,22 @@ func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log
 	s.finish(k, &f)
 }
 
-func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady bool, log io.Writer) bool {
+func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady bool, seen time.Time, summary string, log io.Writer) bool {
+	var o Output
 	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
 		fmt.Fprintf(log, "ratchet: %v\n", err)
-		return false
+	default:
+		if o, err = ParseOutput(data, given); err != nil {
+			fmt.Fprintf(log, "ratchet: out.json: %v\n", err)
+			o = Output{}
+		}
 	}
-	o, err := ParseOutput(data, given)
-	if err != nil {
-		fmt.Fprintf(log, "ratchet: out.json: %v\n", err)
-		return false
+	marker := ""
+	if !seen.IsZero() {
+		marker = "\n\n" + decide.SeenMarker(seen)
 	}
 	ctx := context.Background()
 	reviewed := false
@@ -333,7 +336,7 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 			}
 		}
 	}
-	commented := false
+	answered := false
 	for _, c := range o.Comments {
 		body := c.Body
 		if proposal != "" && c.Number == n {
@@ -343,24 +346,26 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		if discussion {
 			body += "\n\n" + decide.DiscussionMarker
 		}
-		if _, err := s.poster.Comment(ctx, c.Number, body); err != nil {
+		if _, err := s.poster.Comment(ctx, c.Number, body+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
 		} else if c.Number == n {
-			commented = true
+			answered = true
 		}
 	}
 	if proposal != "" {
-		if _, err := s.poster.Comment(ctx, n, proposal); err != nil {
+		if _, err := s.poster.Comment(ctx, n, proposal+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
+		} else {
+			answered = true
 		}
 	}
-	if removeReady && commented && !unreadied {
+	if removeReady && answered && !unreadied {
 		if err := s.poster.RemoveReady(ctx, n); err != nil {
 			fmt.Fprintf(log, "ratchet: remove ready from #%d: %v\n", n, err)
 		}
 	}
 	for _, r := range o.Replies {
-		if err := s.poster.Reply(ctx, r.Thread, r.Body, r.Resolve); err != nil {
+		if err := s.poster.Reply(ctx, r.Thread, r.Body+marker, r.Resolve); err != nil {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
 		}
 	}
@@ -374,7 +379,16 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		followUps = append(followUps, fmt.Sprintf("#%d", num))
 	}
 	if len(followUps) > 0 {
-		if _, err := s.poster.Comment(ctx, n, "Opened follow-up issues: "+strings.Join(followUps, ", ")); err != nil {
+		if _, err := s.poster.Comment(ctx, n, "Opened follow-up issues: "+strings.Join(followUps, ", ")+marker); err != nil {
+			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
+		}
+	}
+	if marker != "" && !answered {
+		body := summary
+		if discussion {
+			body += "\n\n" + decide.DiscussionMarker
+		}
+		if _, err := s.poster.Comment(ctx, n, body+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
 		}
 	}

@@ -15,6 +15,7 @@ issues:
     comments:
       - id: 20
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 3
     author: owner
     prs: [10]

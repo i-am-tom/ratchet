@@ -7,6 +7,7 @@ issues:
     comments:
       - id: 10
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 2
     author: ratchet-bot
     comments:
@@ -21,6 +22,7 @@ issues:
     comments:
       - id: 30
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 4
     author: ratchet-bot
     sub_issues:
@@ -29,6 +31,7 @@ issues:
     comments:
       - id: 40
         author: owner
+        at: 2026-01-01T10:00:00Z
   - number: 5
     author: ratchet-bot
 running:

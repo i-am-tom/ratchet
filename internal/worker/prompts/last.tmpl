@@ -1,1 +1,1 @@
-{{define "last"}}{{if .LastComment}}Last comment seen: {{.LastComment}}. Address comments up to and including it; newer ones are for the next iteration.{{else}}No comments seen yet.{{end}}{{end}}
+{{define "last"}}{{if .LastComment.IsZero}}No comments seen yet.{{else}}Last comment seen: {{.LastComment.UTC.Format "2006-01-02 15:04"}}. Address comments up to and including it; newer ones are for the next iteration.{{end}}{{end}}

@@ -257,8 +257,8 @@ func tabulate(ds []decide.Decision, titles, results []string) string {
 	fmt.Fprintln(tw, "KIND\tNUMBER\tTITLE\tSEEN\tDECISION\tRESULT")
 	for i, d := range ds {
 		seen := "-"
-		if d.LastComment != 0 {
-			seen = fmt.Sprint(d.LastComment)
+		if !d.LastComment.IsZero() {
+			seen = d.LastComment.UTC().Format("2006-01-02 15:04")
 		}
 		decision := string(d.Action)
 		if d.Detail != "" {

@@ -34,51 +34,15 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, api string, stdout, stderr io.Writer) int {
-	if len(args) > 0 && args[0] == "once" {
-		return once(ctx, args[1:], api, stdout, stderr)
-	}
-	if len(args) > 0 && args[0] == "run" {
-		return daemon(ctx, args[1:], api, stdout, stderr)
-	}
-	fmt.Fprintln(stderr, "usage: ratchet once [--config path] [--dry-run]\n       ratchet run [--config path] [--until-idle]")
-	return 2
-}
-
-func once(ctx context.Context, args []string, api string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("once", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	path := fs.String("config", "ratchet.yaml", "config file")
-	dry := fs.Bool("dry-run", false, "print the decisions without acting on them")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	fmt.Fprintln(stdout, banner())
-	cfg, gh, err := setup(ctx, *path, api)
-	if err == nil && *dry {
-		err = loop.DryRun(ctx, gh, decide.Running{}, stdout)
-	} else if err == nil {
-		s := spawner(cfg, gh, stderr)
-		if err = s.GC(ctx); err == nil {
-			err = s.Check(ctx)
-		}
-		if err == nil {
-			_, err = loop.Iterate(ctx, gh, s, stdout)
-			drain(s, s.Exited, stderr)
-		}
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, "ratchet:", err)
-		return 1
-	}
-	return 0
-}
-
-func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	fs := flag.NewFlagSet("ratchet", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("config", "ratchet.yaml", "config file")
 	untilIdle := fs.Bool("until-idle", false, "exit once only a human can unblock the loop")
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(stderr, "usage: ratchet [--config path] [--until-idle]")
 		return 2
 	}
 	cfg, gh, err := setup(ctx, *path, api)
@@ -92,18 +56,16 @@ func daemon(ctx context.Context, args []string, api string, stdout, stderr io.Wr
 		return 1
 	}
 	events := make(chan struct{}, 1)
-	if cfg.WebhookSecret != "" {
-		ln, err := net.Listen("tcp", cfg.Listen)
-		if err != nil {
-			fmt.Fprintln(stderr, "ratchet:", err)
-			return 1
-		}
-		srv := &http.Server{Handler: webhook.Handler(cfg.WebhookSecret, events)}
-		go srv.Serve(ln)
-		defer srv.Close()
-		if cfg.Forward {
-			go webhook.Forward(ctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
-		}
+	ln, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		fmt.Fprintln(stderr, "ratchet:", err)
+		return 1
+	}
+	srv := &http.Server{Handler: webhook.Handler(cfg.WebhookSecret, events)}
+	go srv.Serve(ln)
+	defer srv.Close()
+	if cfg.Forward {
+		go webhook.Forward(ctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
 	}
 	go func() {
 		for range s.Exited {

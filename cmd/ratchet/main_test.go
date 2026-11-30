@@ -9,15 +9,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestNoSubcommand(t *testing.T) {
+func TestPositionalArg(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run(context.Background(), nil, "", &stdout, &stderr); code != 2 {
+	if code := run(context.Background(), []string{"run"}, "", &stdout, &stderr); code != 2 {
 		t.Errorf("exit code = %d, want 2", code)
 	}
 	if !strings.HasPrefix(stderr.String(), "usage: ratchet") {
@@ -61,7 +60,7 @@ func fakeGitHub(t *testing.T, issues string) string {
 
 func writeConfig(t *testing.T, command string) string {
 	t.Setenv("GITHUB_TOKEN", "secret")
-	t.Setenv("RATCHET_WEBHOOK_SECRET", "")
+	t.Setenv("RATCHET_WEBHOOK_SECRET", "hook")
 	root := t.TempDir()
 	origin, dir := filepath.Join(root, "origin.git"), filepath.Join(root, "checkout")
 	for _, args := range [][]string{
@@ -75,7 +74,7 @@ func writeConfig(t *testing.T, command string) string {
 		}
 	}
 	path := filepath.Join(dir, "ratchet.yaml")
-	if err := os.WriteFile(path, []byte("repo: acme/widgets\ntrusted: [owner]\ncheckout: "+dir+"\nworker:\n  command: "+command+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("repo: acme/widgets\ntrusted: [owner]\ncheckout: "+dir+"\nlisten: 127.0.0.1:0\nworker:\n  command: "+command+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -83,29 +82,15 @@ func writeConfig(t *testing.T, command string) string {
 
 const readCheck = `[sh, -c, "cat >/dev/null; cat check"]`
 
-func TestOnceDryRun(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	args := []string{"once", "--config", writeConfig(t, "[false]"), "--dry-run"}
-	if code := run(context.Background(), args, fakeGitHub(t, spawnable), &stdout, &stderr); code != 0 {
-		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
-	}
-	if !regexp.MustCompile(`issue +#1 +Do it +- +spawn issue worker +-\n`).MatchString(stdout.String()) {
-		t.Errorf("stdout:\n%s", stdout.String())
-	}
-	if !strings.HasPrefix(stdout.String(), "ratchet ") {
-		t.Errorf("stdout = %q, want version banner first", stdout.String())
-	}
-}
-
 func TestBanner(t *testing.T) {
 	if b := banner(); !strings.HasPrefix(b, "ratchet ") || b == "ratchet " {
 		t.Errorf("banner = %q, want ratchet plus a version", b)
 	}
 }
 
-func TestOnceMissingConfig(t *testing.T) {
+func TestMissingConfig(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := []string{"once", "--config", filepath.Join(t.TempDir(), "missing.yaml")}
+	args := []string{"--config", filepath.Join(t.TempDir(), "missing.yaml")}
 	if code := run(context.Background(), args, "", &stdout, &stderr); code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
@@ -113,7 +98,7 @@ func TestOnceMissingConfig(t *testing.T) {
 
 func TestRunUntilIdleExits(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := []string{"run", "--config", writeConfig(t, readCheck), "--until-idle"}
+	args := []string{"--config", writeConfig(t, readCheck), "--until-idle"}
 	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
@@ -134,7 +119,7 @@ func TestRunDrainsWorkers(t *testing.T) {
 		}
 	}()
 	var stdout, stderr bytes.Buffer
-	args := []string{"run", "--config", writeConfig(t, command)}
+	args := []string{"--config", writeConfig(t, command)}
 	if code := run(ctx, args, fakeGitHub(t, spawnable), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
@@ -147,14 +132,24 @@ func TestRunDrainsWorkers(t *testing.T) {
 }
 
 func TestStartupCheckFails(t *testing.T) {
-	for _, cmd := range []string{"once", "run"} {
-		var stdout, stderr bytes.Buffer
-		args := []string{cmd, "--config", writeConfig(t, "[false]")}
-		if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 1 {
-			t.Errorf("%s: exit code = %d, want 1", cmd, code)
-		}
-		if !strings.Contains(stderr.String(), "could not read a file in its worktree") {
-			t.Errorf("%s: stderr = %s", cmd, stderr.String())
-		}
+	var stdout, stderr bytes.Buffer
+	args := []string{"--config", writeConfig(t, "[false]")}
+	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "could not read a file in its worktree") {
+		t.Errorf("stderr = %s", stderr.String())
+	}
+}
+
+func TestMissingSecret(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	path := writeConfig(t, readCheck)
+	t.Setenv("RATCHET_WEBHOOK_SECRET", "")
+	if code := run(context.Background(), []string{"--config", path}, "", &stdout, &stderr); code != 1 {
+		t.Errorf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "RATCHET_WEBHOOK_SECRET") {
+		t.Errorf("stderr = %q, want one naming RATCHET_WEBHOOK_SECRET", stderr.String())
 	}
 }

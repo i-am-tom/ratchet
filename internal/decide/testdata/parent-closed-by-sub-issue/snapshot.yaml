@@ -1,0 +1,21 @@
+# A sub-issue waiting on a closed-by target is not handed to a stack worker
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    sub_issues:
+      - number: 2
+        state: open
+      - number: 3
+        state: open
+  - number: 2
+    author: ratchet-bot
+    closed_by: [4]
+    ready: true
+  - number: 3
+    author: ratchet-bot
+    ready: true
+  - number: 4
+    author: owner
+    ready: true

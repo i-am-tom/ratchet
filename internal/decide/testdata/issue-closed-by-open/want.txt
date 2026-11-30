@@ -1,0 +1,2 @@
+issue #1: skip: closed by #2 (open) (seen 2026-01-01T10:00:00Z)
+issue #2: spawn issue worker

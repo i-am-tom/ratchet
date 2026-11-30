@@ -23,7 +23,7 @@ After you exit successfully, Ratchet validates the file, appends the attribution
 
 To request follow-up issues for non-blocking fixes or work discovered in passing, add an issues field: {"issues": [{"title": "...", "body": "..."}]}. Ratchet opens each one when you exit and comments their numbers here; each new issue then awaits the owner's sign-off like any other. Mention the number of the issue or PR you're working on in each body so GitHub cross-links them. Don't use issues to decompose the task at hand.
 
-To mark the issue you are working on as blocked by another issue, add a relationships field to .ratchet/out.json: {"relationships": [{"type": "blocked-by", "number": 9}]}. When you exit, Ratchet creates the native GitHub dependency, and the loop skips your issue until the blocking issue closes.
+To mark the issue you are working on as blocked by another issue, add a relationships field to .ratchet/out.json: {"relationships": [{"type": "blocked-by", "number": 9}]}. When you exit, Ratchet creates the native GitHub dependency, and the loop skips your issue until the blocking issue closes. Use {"type": "closed-by", "number": 9} instead when the issue or PR you are working on becomes redundant once #9 resolves: Ratchet records a "Closed by #9" trailer in its body, skips it while #9 is open, and closes it with a comment once #9 closes.
 
 If AGENTS.md exists on the default branch, also follow its "Workers" section; where it conflicts with the steps above, AGENTS.md wins.
 

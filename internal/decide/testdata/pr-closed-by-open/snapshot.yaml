@@ -1,0 +1,15 @@
+# A PR marked closed by an open item waits for that item to resolve
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    ready: true
+prs:
+  - number: 10
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: failure
+    mergeable: yes
+    closed_by: [1]

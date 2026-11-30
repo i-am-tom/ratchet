@@ -50,6 +50,13 @@ func TestSnapshotTasks(t *testing.T) {
 	}
 }
 
+func TestToIssueClosedBy(t *testing.T) {
+	is, err := toIssue(issue{Number: 1, Body: "Stuff\n\nClosed by #9"})
+	if err != nil || !reflect.DeepEqual(is.ClosedBy, []int{9}) {
+		t.Errorf("ClosedBy = %v, err = %v", is.ClosedBy, err)
+	}
+}
+
 func TestSnapshotIssues(t *testing.T) {
 	s, bodies := snapshot(t, "issues_1.json", "issues_2.json", "prs_none.json", "merged_none.json")
 

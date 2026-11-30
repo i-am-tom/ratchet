@@ -34,6 +34,7 @@ type Poster interface {
 	EditPRBody(ctx context.Context, n int, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
 	AddBlockedBy(ctx context.Context, n, blocker int) error
+	AddClosedBy(ctx context.Context, n, target int) error
 }
 
 type Spawner struct {
@@ -379,8 +380,15 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		}
 	}
 	for _, rel := range o.Relationships {
-		if err := s.poster.AddBlockedBy(ctx, n, rel.Number); err != nil {
-			fmt.Fprintf(log, "ratchet: block #%d by #%d: %v\n", n, rel.Number, err)
+		var err error
+		switch rel.Type {
+		case "closed-by":
+			err = s.poster.AddClosedBy(ctx, n, rel.Number)
+		default:
+			err = s.poster.AddBlockedBy(ctx, n, rel.Number)
+		}
+		if err != nil {
+			fmt.Fprintf(log, "ratchet: %s #%d on #%d: %v\n", rel.Type, rel.Number, n, err)
 		}
 	}
 	var followUps []string

@@ -1,0 +1,11 @@
+# A PR marked closed by an item that has resolved is closed as redundant
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 10
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    closed_by: [1]

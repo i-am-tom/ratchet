@@ -1,0 +1,14 @@
+# An owner comment on a closed-by issue spawns a discussion worker
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    closed_by: [2]
+    comments:
+      - id: 10
+        author: owner
+        at: 2026-01-01T10:00:00Z
+  - number: 2
+    author: owner
+    ready: true

@@ -75,6 +75,24 @@ func TestReportFailedCarriesSession(t *testing.T) {
 	}
 }
 
+func TestParseClosedBy(t *testing.T) {
+	for body, want := range map[string][]int{
+		"Closed by #4": {4},
+		"Body text.\n\nClosed by #4\r\nclosed by #5": {4, 5},
+		"Closed by #4\nClosed by #4":                 {4},
+		"Mentioned closed by #4 inline":              nil,
+		"Closed by #4 trailing words":                nil,
+		"":                                           nil,
+	} {
+		if got := ParseClosedBy(body); !reflect.DeepEqual(got, want) {
+			t.Errorf("ParseClosedBy(%q) = %v, want %v", body, got, want)
+		}
+	}
+	if got := ClosedByTrailer(9); got != "Closed by #9" {
+		t.Errorf("trailer = %q", got)
+	}
+}
+
 func TestGolden(t *testing.T) {
 	snaps, err := filepath.Glob("testdata/*/snapshot.yaml")
 	if err != nil {

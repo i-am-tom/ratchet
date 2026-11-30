@@ -90,7 +90,7 @@ func ParseOutput(data []byte, given []int) (Output, error) {
 		}
 	}
 	for _, r := range o.Relationships {
-		if r.Type != "blocked-by" {
+		if r.Type != "blocked-by" && r.Type != "closed-by" {
 			return Output{}, fmt.Errorf("relationship: unknown type %q", r.Type)
 		}
 		if r.Number <= 0 {

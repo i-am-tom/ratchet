@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func TestForwardRestartsUntilCancelled(t *testing.T) {
+func TestRunFailsWithLastStderrLine(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ambient")
 	t.Setenv("GH_TOKEN", "ambient")
 	dir := t.TempDir()
@@ -22,41 +22,36 @@ func TestForwardRestartsUntilCancelled(t *testing.T) {
 	script := "#!/bin/sh\n" +
 		"if [ \"$1\" = auth ]; then echo \"auth $@\" >> '" + out + "'; echo t0k3n; exit 0; fi\n" +
 		"echo \"$@ GH_TOKEN=$GH_TOKEN GITHUB_TOKEN=${GITHUB_TOKEN-unset}\" >> '" + out + "'\n" +
+		"echo 'extension noise' >&2\n" +
+		"echo 'error connecting to forwarder' >&2\n" +
 		"exit 1\n"
 	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
 	var stderr bytes.Buffer
-	done := make(chan struct{})
-	go func() {
-		forward(ctx, stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", time.Millisecond, &stderr)
-		close(done)
-	}()
-
-	deadline := time.Now().Add(10 * time.Second)
-	var lines []string
-	for len(lines) < 4 {
-		if time.Now().After(deadline) {
-			t.Fatal("stub was not run twice")
-		}
-		time.Sleep(time.Millisecond)
-		data, _ := os.ReadFile(out)
-		lines = strings.Split(strings.TrimSpace(string(data)), "\n")
+	err := run(context.Background(), stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", &stderr)
+	if err == nil || err.Error() != "error connecting to forwarder" {
+		t.Errorf("err = %v, want the last stderr line", err)
 	}
-	cancel()
-	<-done
+	if stderr.Len() != 0 {
+		t.Errorf("stderr = %q, want gh's noise buffered, not streamed", stderr.String())
+	}
 
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("stub calls = %q, want 2 (no restart)", lines)
+	}
 	if want := "auth auth token --user hubuser"; lines[0] != want {
 		t.Errorf("args = %q, want %q", lines[0], want)
 	}
 	want := "webhook forward --repo=a/b --events=" + events + " --url=http://127.0.0.1:1 --secret=s3cret GH_TOKEN=t0k3n GITHUB_TOKEN=unset"
 	if lines[1] != want {
 		t.Errorf("args = %q, want %q", lines[1], want)
-	}
-	if !strings.Contains(stderr.String(), "gh webhook forward") {
-		t.Errorf("stderr = %q, want a gh webhook forward error", stderr.String())
 	}
 }
 
@@ -171,8 +166,12 @@ func TestRunDeletesLeftoverHook(t *testing.T) {
 	}
 
 	var stderr bytes.Buffer
-	if err := run(context.Background(), stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", &stderr); err == nil {
+	err := run(context.Background(), stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", &stderr)
+	if err == nil {
 		t.Fatal("run succeeded, want an error")
+	}
+	if want := "Hook already exists on this repository"; err.Error() != want {
+		t.Errorf("err = %q, want %q", err, want)
 	}
 
 	data, err := os.ReadFile(out)
@@ -191,7 +190,7 @@ func TestRunDeletesLeftoverHook(t *testing.T) {
 			t.Errorf("args = %q, want %q", lines[i+1], want)
 		}
 	}
-	if !strings.Contains(stderr.String(), "Hook already exists") {
-		t.Errorf("stderr = %q, want the forwarded gh error", stderr.String())
+	if strings.Contains(stderr.String(), "Hook already exists") {
+		t.Errorf("stderr = %q, want gh's noise buffered, not streamed", stderr.String())
 	}
 }

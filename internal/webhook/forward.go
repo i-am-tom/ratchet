@@ -3,6 +3,7 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,30 +15,10 @@ import (
 
 const events = "check_suite,issue_comment,issue_dependencies,issues,pull_request,pull_request_review,pull_request_review_comment,pull_request_review_thread,push,sub_issues"
 
-const maxBackoff = 5 * time.Minute
-
 var killDelay = 5 * time.Second
 
-func Forward(ctx context.Context, repo, user, url, secret string, stderr io.Writer) {
-	forward(ctx, "gh", repo, user, url, secret, 5*time.Second, stderr)
-}
-
-func forward(ctx context.Context, gh, repo, user, url, secret string, backoff time.Duration, stderr io.Writer) {
-	delay := backoff
-	for ctx.Err() == nil {
-		start := time.Now()
-		if err := run(ctx, gh, repo, user, url, secret, stderr); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(stderr, "ratchet: gh webhook forward: %v (restarting in %s)\n", err, delay)
-		}
-		if time.Since(start) > maxBackoff {
-			delay = backoff
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(delay):
-		}
-		delay = min(2*delay, maxBackoff)
-	}
+func Forward(ctx context.Context, repo, user, url, secret string, stderr io.Writer) error {
+	return run(ctx, "gh", repo, user, url, secret, stderr)
 }
 
 func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writer) error {
@@ -59,7 +40,7 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 	var buf bytes.Buffer
 	cmd := exec.CommandContext(ctx, gh, "webhook", "forward", "--repo="+repo, "--events="+events, "--url="+url, "--secret="+secret)
 	cmd.Env = append(env, "GH_TOKEN="+strings.TrimSpace(string(token)))
-	cmd.Stderr = io.MultiWriter(stderr, &buf)
+	cmd.Stderr = &buf
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var kill *time.Timer
 	cmd.Cancel = func() error {
@@ -71,10 +52,27 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 	if kill != nil {
 		kill.Stop()
 	}
-	if err != nil && ctx.Err() == nil && strings.Contains(buf.String(), "Hook already exists") {
+	if ctx.Err() != nil {
+		return nil
+	}
+	if strings.Contains(buf.String(), "Hook already exists") {
 		deleteHooks(ctx, gh, repo, cmd.Env, stderr)
 	}
-	return err
+	if line := lastLine(buf.String()); line != "" {
+		return errors.New(line)
+	}
+	if err != nil {
+		return err
+	}
+	return errors.New("gh webhook forward exited")
+}
+
+func lastLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		s = s[i+1:]
+	}
+	return strings.TrimSpace(s)
 }
 
 func deleteHooks(ctx context.Context, gh, repo string, env []string, stderr io.Writer) {

@@ -6,3 +6,4 @@ forward_user: i-am-tom
 worker:
   command: [claude, -p, --allowedTools, "Bash(go:*) Edit Write Read"]
   max_parallel: 4
+pr_body: scripts/pr_body

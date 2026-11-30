@@ -433,6 +433,9 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 				return err
 			}
 			// gh stack may maintain the PR body itself; don't overwrite it.
+			if description(dir) != "" {
+				fmt.Fprintf(log, "ratchet: #%d is stacked; out.json description dropped to keep the gh stack-managed body\n", n)
+			}
 			return s.worktrees.gh(ctx, dir, "stack", "push")
 		}
 		if err := git(ctx, dir, "push", "--force-with-lease", "origin", p.Spec.Head); err != nil {

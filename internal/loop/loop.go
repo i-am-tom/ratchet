@@ -26,7 +26,7 @@ type Adapter interface {
 	Retarget(ctx context.Context, pr int, base string) error
 	RequestReReview(ctx context.Context, pr int, review int64, from, to string) error
 	Comment(ctx context.Context, n int, body string) (int64, error)
-	OpenIssue(ctx context.Context, title, body string) error
+	OpenIssue(ctx context.Context, title, body string) (int, error)
 	CreateSubIssue(ctx context.Context, parent int, title, body string) (int, error)
 }
 
@@ -146,11 +146,13 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.Retarget(ctx, d.Number, d.Detail)
 	case decide.OpenIssue:
 		if d.Kind == "task" {
-			return a.OpenIssue(ctx, d.Ref, d.Body)
+			_, err := a.OpenIssue(ctx, d.Ref, d.Body)
+			return err
 		}
 		title := decide.BaseIssueTitle(d.Ref, d.Detail)
 		body := fmt.Sprintf("CI is red on `%s`, so every PR based on it fails the same checks. PRs whose only problem is a failure shared with `%s` are skipped until this is fixed.", d.Ref, d.Ref)
-		return a.OpenIssue(ctx, title, body)
+		_, err := a.OpenIssue(ctx, title, body)
+		return err
 	}
 	return fmt.Errorf("unknown action %q", d.Action)
 }

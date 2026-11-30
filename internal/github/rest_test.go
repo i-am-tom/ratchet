@@ -218,6 +218,18 @@ func TestEditIssueBody(t *testing.T) {
 	expect(t, bodies, []string{`PATCH /repos/acme/widgets/issues/7 `, `{"body":"New body."}`})
 }
 
+func TestOpenIssue(t *testing.T) {
+	var n int
+	bodies := act(t, func(c *Client) (err error) {
+		n, err = c.OpenIssue(context.Background(), "Follow-up", "Found in #7.")
+		return err
+	}, "created_issue.json")
+	expect(t, bodies, []string{`POST /repos/acme/widgets/issues `, `"title":"Follow-up"`, `"body":"Found in #7.` + footer})
+	if n != 52 {
+		t.Errorf("number = %d, want 52", n)
+	}
+}
+
 func TestCreateSubIssue(t *testing.T) {
 	var n int
 	bodies := act(t, func(c *Client) (err error) {

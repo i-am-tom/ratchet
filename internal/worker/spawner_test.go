@@ -37,6 +37,7 @@ type poster struct {
 	prEdits   []string
 	closes    []string
 	reviews   []string
+	issues    []string
 	reviewErr error
 }
 
@@ -82,6 +83,19 @@ func (p *poster) RemoveReady(_ context.Context, n int) error {
 	defer p.mu.Unlock()
 	p.unready = append(p.unready, fmt.Sprintf("#%d", n))
 	return nil
+}
+
+func (p *poster) OpenIssue(_ context.Context, title, body string) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.issues = append(p.issues, fmt.Sprintf("%s: %s", title, body))
+	return 100 + len(p.issues), nil
+}
+
+func (p *poster) followUps() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.issues
 }
 
 func (p *poster) CreatePR(_ context.Context, head, base, title, body string) error {
@@ -301,6 +315,24 @@ func TestSpawnProposesSubIssuesWithoutComment(t *testing.T) {
 	wait(t, s)
 	cs, _ := p.posted()
 	if !reflect.DeepEqual(cs, []string{"#7: " + proposed}) {
+		t.Errorf("comments = %v", cs)
+	}
+}
+
+func TestSpawnOpensFollowUpIssues(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}],"comments":[{"number":7,"body":"Done."}]}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if is := p.followUps(); !reflect.DeepEqual(is, []string{"One: A", "Two: B"}) {
+		t.Errorf("issues = %v", is)
+	}
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: Done.", "#7: Opened follow-up issues: #101, #102"}) {
 		t.Errorf("comments = %v", cs)
 	}
 }

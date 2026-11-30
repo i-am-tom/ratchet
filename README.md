@@ -88,7 +88,17 @@ worker picks it up.
 
 ## Webhooks
 
-With `RATCHET_WEBHOOK_SECRET` set, Ratchet listens on `listen` for repository
-webhook deliveries and runs an iteration for each verified one. For local
-development, set `forward: true` and `forward_user` to have Ratchet run
-`gh webhook forward` itself.
+Ratchet listens on `listen` for repository webhook deliveries and runs an
+iteration for each verified one. The easy way to get deliveries there is to
+let Ratchet forward them itself:
+
+1. Install the forwarding extension: `gh extension install cli/gh-webhook`.
+2. In `ratchet.yaml`, set `forward: true` and `forward_user` to a `gh`
+   account with admin access to the repository.
+3. Export `RATCHET_WEBHOOK_SECRET` (a random string, e.g. one generated with
+   `openssl rand -hex 32`) and run `ratchet run`.
+
+Ratchet then runs `gh webhook forward` for you: it creates a temporary
+webhook on the repository and relays deliveries to the local listener — no
+public address, no webhook to configure, and the webhook disappears when
+forwarding stops.

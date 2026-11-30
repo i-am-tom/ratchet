@@ -88,8 +88,9 @@ worker picks it up.
 
 ## Webhooks
 
-Ratchet listens on `listen` for repository webhook deliveries and runs an
-iteration for each verified one. The easy way to get deliveries there is to
+Ratchet listens on the address set by `listen` in `ratchet.yaml` (default
+`:8080`) for repository webhook deliveries and runs an iteration for each
+verified one. The easy way to get deliveries there is to
 let Ratchet forward them itself:
 
 1. Install the forwarding extension: `gh extension install cli/gh-webhook`.

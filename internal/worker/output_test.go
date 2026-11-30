@@ -8,14 +8,16 @@ import (
 func TestParseOutput(t *testing.T) {
 	got, err := ParseOutput([]byte(`{
 		"comments": [{"number": 7, "body": "hi"}],
-		"replies": [{"thread": "RT_1", "body": "done", "resolve": true}]
+		"replies": [{"thread": "RT_1", "body": "done", "resolve": true}],
+		"relationships": [{"type": "blocked-by", "number": 9}]
 	}`), []int{7, 8})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Output{
-		Comments: []OutputComment{{Number: 7, Body: "hi"}},
-		Replies:  []OutputReply{{Thread: "RT_1", Body: "done", Resolve: true}},
+		Comments:      []OutputComment{{Number: 7, Body: "hi"}},
+		Replies:       []OutputReply{{Thread: "RT_1", Body: "done", Resolve: true}},
+		Relationships: []OutputRelationship{{Type: "blocked-by", Number: 9}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -85,6 +87,8 @@ func TestParseOutputRejects(t *testing.T) {
 		"lineless comment":     `{"review": {"event": "APPROVE", "comments": [{"path": "a.go", "body": "x"}]}}`,
 		"bodiless comment":     `{"review": {"event": "APPROVE", "comments": [{"path": "a.go", "line": 3}]}}`,
 		"bad side":             `{"review": {"event": "APPROVE", "comments": [{"path": "a.go", "line": 3, "side": "UP", "body": "x"}]}}`,
+		"unknown relationship": `{"relationships": [{"type": "related-to", "number": 9}]}`,
+		"numberless block":     `{"relationships": [{"type": "blocked-by"}]}`,
 	} {
 		if _, err := ParseOutput([]byte(data), []int{7, 8}); err == nil {
 			t.Errorf("%s: want error", name)

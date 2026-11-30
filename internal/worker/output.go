@@ -9,13 +9,19 @@ import (
 )
 
 type Output struct {
-	Comments    []OutputComment  `json:"comments"`
-	Replies     []OutputReply    `json:"replies"`
-	IssueBody   string           `json:"issue_body"`
-	SubIssues   []OutputSubIssue `json:"sub_issues"`
-	Issues      []OutputSubIssue `json:"issues"`
-	Review      *OutputReview    `json:"review"`
-	Description string           `json:"description"`
+	Comments      []OutputComment      `json:"comments"`
+	Replies       []OutputReply        `json:"replies"`
+	IssueBody     string               `json:"issue_body"`
+	SubIssues     []OutputSubIssue     `json:"sub_issues"`
+	Issues        []OutputSubIssue     `json:"issues"`
+	Review        *OutputReview        `json:"review"`
+	Description   string               `json:"description"`
+	Relationships []OutputRelationship `json:"relationships"`
+}
+
+type OutputRelationship struct {
+	Type   string `json:"type"`
+	Number int    `json:"number"`
 }
 
 type OutputReview struct {
@@ -81,6 +87,14 @@ func ParseOutput(data []byte, given []int) (Output, error) {
 	for _, i := range o.Issues {
 		if i.Title == "" {
 			return Output{}, errors.New("issue: empty title")
+		}
+	}
+	for _, r := range o.Relationships {
+		if r.Type != "blocked-by" {
+			return Output{}, fmt.Errorf("relationship: unknown type %q", r.Type)
+		}
+		if r.Number <= 0 {
+			return Output{}, fmt.Errorf("relationship: bad number %d", r.Number)
 		}
 	}
 	if v := o.Review; v != nil {

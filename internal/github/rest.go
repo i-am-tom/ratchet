@@ -124,6 +124,18 @@ func (c *Client) CreateSubIssue(ctx context.Context, parent int, title, body str
 	return r.Number, c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/sub_issues", parent), map[string]int64{"sub_issue_id": r.ID})
 }
 
+func (c *Client) AddBlockedBy(ctx context.Context, n, blocker int) error {
+	b, err := c.send(ctx, http.MethodGet, fmt.Sprintf("/issues/%d", blocker), "application/vnd.github+json", nil)
+	if err != nil {
+		return err
+	}
+	var r struct{ ID int64 }
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/dependencies/blocked_by", n), map[string]int64{"issue_id": r.ID})
+}
+
 func (c *Client) CreatePR(ctx context.Context, head, base, title, body string) error {
 	return c.do(ctx, http.MethodPost, "/pulls", map[string]any{
 		"title": title,

@@ -33,6 +33,7 @@ type Poster interface {
 	CreatePR(ctx context.Context, head, base, title, body string) error
 	EditPRBody(ctx context.Context, n int, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
+	AddBlockedBy(ctx context.Context, n, blocker int) error
 }
 
 type Spawner struct {
@@ -375,6 +376,11 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 	for _, r := range o.Replies {
 		if err := s.poster.Reply(ctx, r.Thread, r.Body+marker, r.Resolve); err != nil {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
+		}
+	}
+	for _, rel := range o.Relationships {
+		if err := s.poster.AddBlockedBy(ctx, n, rel.Number); err != nil {
+			fmt.Fprintf(log, "ratchet: block #%d by #%d: %v\n", n, rel.Number, err)
 		}
 	}
 	var followUps []string

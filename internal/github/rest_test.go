@@ -245,6 +245,14 @@ func TestCreateSubIssue(t *testing.T) {
 	}
 }
 
+func TestAddBlockedBy(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.AddBlockedBy(context.Background(), 7, 52) }, "created_issue.json", "mutation.json")
+	expect(t, bodies,
+		[]string{`GET /repos/acme/widgets/issues/52 `},
+		[]string{`POST /repos/acme/widgets/issues/7/dependencies/blocked_by `, `{"issue_id":99001}`},
+	)
+}
+
 func TestRemoveReady(t *testing.T) {
 	bodies := act(t, func(c *Client) error { return c.RemoveReady(context.Background(), 7) }, "mutation.json")
 	expect(t, bodies, []string{`DELETE /repos/acme/widgets/issues/7/labels/ready `})

@@ -38,6 +38,7 @@ type poster struct {
 	closes    []string
 	reviews   []string
 	issues    []string
+	blocks    []string
 	reviewErr error
 }
 
@@ -135,6 +136,19 @@ func (p *poster) closed() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.closes
+}
+
+func (p *poster) AddBlockedBy(_ context.Context, n, blocker int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.blocks = append(p.blocks, fmt.Sprintf("#%d blocked by #%d", n, blocker))
+	return nil
+}
+
+func (p *poster) blocked() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.blocks
 }
 
 func (p *poster) posted() ([]string, []string) {
@@ -378,6 +392,20 @@ func TestSpawnOpensFollowUpIssues(t *testing.T) {
 	cs, _ := p.posted()
 	if !reflect.DeepEqual(cs, []string{"#7: Done." + zeroMarker, "#7: Opened follow-up issues: #101, #102" + zeroMarker}) {
 		t.Errorf("comments = %v", cs)
+	}
+}
+
+func TestSpawnAddsBlockedBy(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"relationships":[{"type":"blocked-by","number":9}],"comments":[{"number":7,"body":"Blocked."}]}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if got := p.blocked(); !reflect.DeepEqual(got, []string{"#7 blocked by #9"}) {
+		t.Errorf("blocked = %v", got)
 	}
 }
 

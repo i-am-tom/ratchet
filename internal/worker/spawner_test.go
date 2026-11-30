@@ -919,7 +919,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	p := &poster{}
 	script := `cat > /dev/null; touch new.go; mkdir -p .ratchet; echo '{"description":"New body"}' > .ratchet/out.json; echo 'Fix it'`
 	s := New(w, []string{"sh", "-c", script}, 2, prPrompt, p)
-	s.PRBody = bodyScript(t, `echo "Changes against $1."`)
+	s.PRBody = bodyScript(t, `echo "$RATCHET_PR_DESCRIPTION Changes against $1."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -928,11 +928,8 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
 	}
-	if len(p.prBodies()) != 0 {
-		t.Errorf("pr edits = %v", p.prBodies())
-	}
-	if got := s.Running().Failed[0].Output; !strings.Contains(got, "description dropped") {
-		t.Errorf("log = %q, want description-dropped notice", got)
+	if want := []string{"#12: New body Changes against main."}; !reflect.DeepEqual(p.prBodies(), want) {
+		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
 	}
 }
 

@@ -189,8 +189,13 @@ func (c *Client) recentTitles(ctx context.Context, t time.Time) ([]string, error
 	}
 }
 
-func (c *Client) OpenIssue(ctx context.Context, title, body string) error {
-	return c.do(ctx, http.MethodPost, "/issues", map[string]string{"title": title, "body": body + c.footer})
+func (c *Client) OpenIssue(ctx context.Context, title, body string) (int, error) {
+	b, err := c.send(ctx, http.MethodPost, "/issues", "application/vnd.github+json", map[string]string{"title": title, "body": body + c.footer})
+	if err != nil {
+		return 0, err
+	}
+	var r struct{ Number int }
+	return r.Number, json.Unmarshal(b, &r)
 }
 
 func (c *Client) CreateReview(ctx context.Context, n int, event, body string, comments []worker.OutputReviewComment) error {

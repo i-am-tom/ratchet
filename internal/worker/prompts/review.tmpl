@@ -10,7 +10,7 @@ PR: #{{.Number}}
 
 {"review": {"event": "REQUEST_CHANGES", "body": "...", "comments": [{"path": "pkg/thing.go", "line": 12, "body": "..."}]}}
 
-Set event to APPROVE if the change is good to merge, REQUEST_CHANGES if something must change first, and COMMENT for feedback that needn't block the merge. Put anything about a specific place in the code in a line comment: path and line name a line of the diff on its new side, or its old side with "side": "LEFT" for deleted lines. Keep the body for the overall verdict. After you exit, Ratchet validates the file and submits the review.
+Set event to APPROVE if the change is good to merge, REQUEST_CHANGES if something must change first, and COMMENT for feedback that needn't block the merge. Put anything about a specific place in the code in a line comment: path and line name a line of the diff on its new side, or its old side with "side": "LEFT" for deleted lines. Keep the body for the overall verdict. For problems worth tracking that aren't this PR's to fix, add an issues field: {"issues": [{"title": "...", "body": "..."}]}; Ratchet opens each one and comments their numbers on the PR, and each new issue awaits the owner's sign-off. Mention #{{.Number}} in each body so GitHub cross-links them. After you exit, Ratchet validates the file and submits the review.
 5. Exit.
 
 Throughout:

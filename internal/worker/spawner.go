@@ -29,6 +29,7 @@ type Poster interface {
 	CreateReview(ctx context.Context, n int, event, body string, comments []OutputReviewComment) error
 	EditIssueBody(ctx context.Context, n int, body string) error
 	RemoveReady(ctx context.Context, n int) error
+	OpenIssue(ctx context.Context, title, body string) (int, error)
 	CreatePR(ctx context.Context, head, base, title, body string) error
 	EditPRBody(ctx context.Context, n int, body string) error
 	EnsureBodyCloses(ctx context.Context, head string, n int) error
@@ -348,6 +349,20 @@ func (s *Spawner) post(dir string, n int, given []int, log io.Writer) bool {
 	for _, r := range o.Replies {
 		if err := s.poster.Reply(ctx, r.Thread, r.Body, r.Resolve); err != nil {
 			fmt.Fprintf(log, "ratchet: reply to %s: %v\n", r.Thread, err)
+		}
+	}
+	var followUps []string
+	for _, i := range o.Issues {
+		num, err := s.poster.OpenIssue(ctx, i.Title, i.Body)
+		if err != nil {
+			fmt.Fprintf(log, "ratchet: open issue %q: %v\n", i.Title, err)
+			continue
+		}
+		followUps = append(followUps, fmt.Sprintf("#%d", num))
+	}
+	if len(followUps) > 0 {
+		if _, err := s.poster.Comment(ctx, n, "Opened follow-up issues: "+strings.Join(followUps, ", ")); err != nil {
+			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
 		}
 	}
 	return reviewed

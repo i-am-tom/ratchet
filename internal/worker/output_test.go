@@ -25,7 +25,8 @@ func TestParseOutput(t *testing.T) {
 func TestParseOutputIssueEdits(t *testing.T) {
 	got, err := ParseOutput([]byte(`{
 		"issue_body": "Updated.",
-		"sub_issues": [{"title": "One", "body": "A"}]
+		"sub_issues": [{"title": "One", "body": "A"}],
+		"issues": [{"title": "Follow-up", "body": "Found in #7."}]
 	}`), []int{7})
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +34,7 @@ func TestParseOutputIssueEdits(t *testing.T) {
 	want := Output{
 		IssueBody: "Updated.",
 		SubIssues: []OutputSubIssue{{Title: "One", Body: "A"}},
+		Issues:    []OutputSubIssue{{Title: "Follow-up", Body: "Found in #7."}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -76,6 +78,7 @@ func TestParseOutputRejects(t *testing.T) {
 		"trailing data":        `{} {}`,
 		"not json":             `hello`,
 		"untitled sub":         `{"sub_issues": [{"title": "", "body": "A"}]}`,
+		"untitled issue":       `{"issues": [{"title": "", "body": "A"}]}`,
 		"unknown review event": `{"review": {"event": "MERGE", "body": "x"}}`,
 		"bodiless changes":     `{"review": {"event": "REQUEST_CHANGES"}}`,
 		"pathless comment":     `{"review": {"event": "APPROVE", "comments": [{"line": 3, "body": "x"}]}}`,

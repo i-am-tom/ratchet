@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -55,5 +56,9 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 	cmd := exec.CommandContext(ctx, gh, "webhook", "forward", "--repo="+repo, "--events="+events, "--url="+url, "--secret="+secret)
 	cmd.Env = append(env, "GH_TOKEN="+strings.TrimSpace(string(token)))
 	cmd.Stderr = stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 	return cmd.Run()
 }

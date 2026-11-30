@@ -3,9 +3,12 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -54,5 +57,47 @@ func TestForwardRestartsUntilCancelled(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "gh webhook forward") {
 		t.Errorf("stderr = %q, want a gh webhook forward error", stderr.String())
+	}
+}
+
+func TestRunKillsProcessGroupOnCancel(t *testing.T) {
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "pid")
+	stub := filepath.Join(dir, "gh")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = auth ]; then echo t0k3n; exit 0; fi\n" +
+		"sleep 60 &\n" +
+		"echo $! > '" + pidFile + "'\n" +
+		"wait\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		run(ctx, stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", io.Discard)
+		close(done)
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	var pid int
+	for pid == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("stub never spawned its child")
+		}
+		time.Sleep(time.Millisecond)
+		if data, err := os.ReadFile(pidFile); err == nil {
+			pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+		}
+	}
+	cancel()
+	<-done
+
+	for syscall.Kill(pid, 0) == nil {
+		if time.Now().After(deadline) {
+			t.Fatalf("child %d survived cancellation", pid)
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

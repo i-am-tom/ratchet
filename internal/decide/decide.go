@@ -96,7 +96,6 @@ type PR struct {
 	Number    int       `yaml:"number"`
 	Author    string    `yaml:"author"`
 	Title     string    `yaml:"title"`
-	CreatedAt time.Time `yaml:"created"`
 	Draft     bool      `yaml:"draft"`
 	Base      string    `yaml:"base"`
 	Head      string    `yaml:"head"`
@@ -584,14 +583,11 @@ func (s Snapshot) outstanding(p PR) []string {
 			convos = append(convos, t.Comments)
 		}
 	}
+	for _, i := range p.Closes {
+		convos = append(convos, i.Comments)
+	}
 	for _, cs := range convos {
 		if _, ok := s.pending(cs, seen); ok {
-			return append(why, "new comment")
-		}
-	}
-	for _, i := range p.Closes {
-		// A comment that predates the PR was handled by the issue worker that opened it.
-		if c, ok := s.pending(i.Comments, seen); ok && c.At.After(p.CreatedAt) {
 			return append(why, "new comment")
 		}
 	}

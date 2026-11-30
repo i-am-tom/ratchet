@@ -1,4 +1,4 @@
-# A trusted issue comment predating the PR spawns unless a seen marker covers it
+# A trusted closing-issue comment spawns unless a seen marker covers it
 bot: ratchet-bot
 trusted: [owner]
 prs:

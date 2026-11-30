@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/i-am-tom/ratchet/internal/decide"
 )
@@ -22,6 +23,7 @@ type Prompted struct {
 	Adopt       []string
 	Layers      []Layer
 	NeedsReview bool
+	Seen        time.Time
 	Render      func(conflicts []string) (string, error)
 	Rebase      func(branch string, conflicts []string) (string, error)
 }
@@ -57,6 +59,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			}
 			data.Issue = &ic
 			p.Title = ic.Title
+			p.Seen = ic.lastComment()
 			for _, sub := range ic.SubIssues {
 				p.Numbers = append(p.Numbers, sub.Number)
 			}
@@ -90,6 +93,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			}
 			data.PR = &pc
 			p.Title = pc.Title
+			p.Seen = pc.lastComment()
 			for _, i := range pc.Closes {
 				p.Numbers = append(p.Numbers, i.Number)
 			}
@@ -107,6 +111,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			}
 			data.PR = &pc
 			p.Title = pc.Title
+			p.Seen = pc.lastComment()
 			p.Spec = Spec{Detach: pc.Head}
 			p.NeedsReview = true
 		}

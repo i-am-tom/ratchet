@@ -203,6 +203,50 @@ func TestPromptNumbers(t *testing.T) {
 	}
 }
 
+func TestPromptSeenClampedToFetchedComments(t *testing.T) {
+	f := Prompt("o/r", fixture{})
+	missed := time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		d    decide.Decision
+		want time.Time
+	}{
+		"issue trigger present": {
+			decide.Decision{Number: 7, Action: "spawn issue worker", LastComment: time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC)},
+			time.Date(2026, 11, 1, 11, 0, 0, 0, time.UTC),
+		},
+		"issue trigger missing": {
+			decide.Decision{Number: 7, Action: "spawn issue worker", LastComment: missed},
+			time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC),
+		},
+		"issue context empty": {
+			decide.Decision{Number: 7, Action: "spawn issue worker", LastComment: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)},
+			time.Time{},
+		},
+		"stack counts sub-issue comments": {
+			decide.Decision{Number: 50, Action: "spawn stack worker", Layers: []int{51}, LastComment: missed},
+			time.Date(2026, 11, 1, 13, 0, 0, 0, time.UTC),
+		},
+		"pr counts thread comments": {
+			decide.Decision{Number: 12, Action: "spawn PR worker", LastComment: missed},
+			time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC),
+		},
+		"review counts thread comments": {
+			decide.Decision{Number: 12, Action: "spawn review worker", LastComment: missed},
+			time.Date(2026, 11, 2, 11, 0, 0, 0, time.UTC),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, err := f(context.Background(), tc.d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !p.Seen.Equal(tc.want) {
+				t.Errorf("seen = %v, want %v", p.Seen, tc.want)
+			}
+		})
+	}
+}
+
 func TestPromptRejectsNonSpawn(t *testing.T) {
 	if _, err := Prompt("o/r", fixture{})(context.Background(), decide.Decision{Action: "merge"}); err == nil {
 		t.Error("want error")

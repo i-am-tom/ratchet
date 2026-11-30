@@ -876,7 +876,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
 		return Prompted{
 			Numbers: []int{d.Number},
-			Spec:    Spec{Head: "feat", Base: "main", Stacked: true},
+			Spec:    Spec{Head: "feat", Base: "main", Stack: []string{"feat"}},
 			Title:   "Fix the thing",
 			Render:  func([]string) (string, error) { return "work", nil },
 		}, nil
@@ -888,7 +888,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait(t, s)
-	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack push"}
+	want := []string{"stack init --adopt feat", "stack rebase", "stack rebase", "stack push"}
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
 	}
@@ -948,7 +948,7 @@ printf "resolved %s\n" $n > file.txt`
 	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
 		return Prompted{
 			Numbers: []int{d.Number},
-			Spec:    Spec{Head: "feat", Base: "main", Stacked: true},
+			Spec:    Spec{Head: "feat", Base: "main", Stack: []string{"feat", "feat2"}},
 			Title:   "Fix the thing",
 			Render:  func(cs []string) (string, error) { return "work: " + strings.Join(cs, ","), nil },
 			Rebase: func(branch string, cs []string) (string, error) {
@@ -964,7 +964,7 @@ printf "resolved %s\n" $n > file.txt`
 	if got := s.Running().Failed[0].Status; got != "exit status 0" {
 		t.Fatalf("status = %q", got)
 	}
-	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack rebase", "stack push"}
+	want := []string{"stack init --adopt feat feat2", "stack rebase", "stack rebase", "stack rebase", "stack push"}
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
 	}

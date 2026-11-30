@@ -24,11 +24,11 @@ func (w Worktrees) dir() string {
 }
 
 type Spec struct {
-	Branch  string
-	Head    string
-	Base    string
-	Stacked bool
-	Detach  string
+	Branch string
+	Head   string
+	Base   string
+	Stack  []string
+	Detach string
 }
 
 func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, []string, error) {
@@ -42,6 +42,7 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 	if spec.Head != "" {
 		refs = append(refs, spec.Head, spec.Base)
 	}
+	refs = append(refs, spec.Stack...)
 	if spec.Detach != "" {
 		refs = append(refs, spec.Detach)
 	}
@@ -68,8 +69,18 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Head, path, "origin/"+spec.Head); err != nil {
 			return "", nil, err
 		}
-		if spec.Stacked {
-			if err := w.gh(ctx, path, "stack", "checkout", spec.Head); err != nil {
+		if len(spec.Stack) > 0 {
+			for _, b := range spec.Stack {
+				if b != spec.Head {
+					if err := git(ctx, w.Checkout, "branch", "-f", b, "origin/"+b); err != nil {
+						return "", nil, err
+					}
+				}
+			}
+			if err := w.gh(ctx, path, append([]string{"stack", "init", "--adopt"}, spec.Stack...)...); err != nil {
+				return "", nil, err
+			}
+			if err := git(ctx, path, "checkout", spec.Head); err != nil {
 				return "", nil, err
 			}
 			if err := w.gh(ctx, path, "stack", "rebase"); err != nil {

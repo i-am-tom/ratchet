@@ -141,19 +141,19 @@ func TestPromptGolden(t *testing.T) {
 func TestPromptSpec(t *testing.T) {
 	f := Prompt("o/r", fixture{})
 	p, err := f(context.Background(), decide.Decision{Number: 7, Action: "spawn issue worker"})
-	if err != nil || p.Spec != (Spec{Branch: "claude/issue-7-fixture-issue-7"}) {
+	if err != nil || !reflect.DeepEqual(p.Spec, Spec{Branch: "claude/issue-7-fixture-issue-7"}) {
 		t.Errorf("issue spec = %+v (%v)", p.Spec, err)
 	}
 	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn PR worker"})
-	if err != nil || p.Spec != (Spec{Head: "claude/issue-7-thing", Base: "main"}) {
+	if err != nil || !reflect.DeepEqual(p.Spec, Spec{Head: "claude/issue-7-thing", Base: "main"}) {
 		t.Errorf("pr spec = %+v (%v)", p.Spec, err)
 	}
 	p, err = f(context.Background(), decide.Decision{Number: 9, Action: "spawn discussion worker"})
-	if err != nil || p.Spec != (Spec{}) {
+	if err != nil || !reflect.DeepEqual(p.Spec, Spec{}) {
 		t.Errorf("discussion spec = %+v (%v)", p.Spec, err)
 	}
 	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn review worker"})
-	if err != nil || p.Spec != (Spec{Detach: "claude/issue-7-thing"}) || !p.NeedsReview {
+	if err != nil || !reflect.DeepEqual(p.Spec, Spec{Detach: "claude/issue-7-thing"}) || !p.NeedsReview {
 		t.Errorf("review spec = %+v needsReview=%t (%v)", p.Spec, p.NeedsReview, err)
 	}
 }

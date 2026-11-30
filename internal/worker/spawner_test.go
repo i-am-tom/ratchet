@@ -431,7 +431,7 @@ func TestSpawnPostsSeenMarker(t *testing.T) {
 	}
 }
 
-func TestSpawnPostsNothing(t *testing.T) {
+func TestSpawnFallbackComment(t *testing.T) {
 	for name, tc := range map[string]struct {
 		script string
 		want   []string

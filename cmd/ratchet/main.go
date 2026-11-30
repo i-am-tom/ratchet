@@ -64,8 +64,18 @@ func run(ctx context.Context, args []string, api string, stdout, stderr io.Write
 	srv := &http.Server{Handler: webhook.Handler(cfg.WebhookSecret, events)}
 	go srv.Serve(ln)
 	defer srv.Close()
+	failed := make(chan struct{}, 1)
 	if cfg.Forward {
-		go webhook.Forward(ctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr)
+		fctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		ctx = fctx
+		go func() {
+			if err := webhook.Forward(fctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr); err != nil {
+				fmt.Fprintln(stderr, "ratchet: webhook forwarding failed:", err)
+				failed <- struct{}{}
+			}
+			cancel()
+		}()
 	}
 	go func() {
 		for range s.Exited {
@@ -87,7 +97,12 @@ func run(ctx context.Context, args []string, api string, stdout, stderr io.Write
 		return loop.Iterate(ctx, gh, s, stdout)
 	}, events, *untilIdle, stderr)
 	drain(s, events, stderr)
-	return 0
+	select {
+	case <-failed:
+		return 1
+	default:
+		return 0
+	}
 }
 
 // tick nudges the loop just after each UTC midnight, when a scheduled task

@@ -69,8 +69,8 @@ func Load(path string) (*Config, error) {
 		return nil, errors.New("worker.command: empty")
 	}
 	secret := os.Getenv("RATCHET_WEBHOOK_SECRET")
-	if f.Forward && secret == "" {
-		return nil, errors.New("forward: RATCHET_WEBHOOK_SECRET unset or empty")
+	if secret == "" {
+		return nil, errors.New("RATCHET_WEBHOOK_SECRET unset or empty — ratchet is driven by webhook deliveries; set the secret and point a repository webhook at the listener, or set forward: true for local use")
 	}
 	if f.Forward && f.ForwardUser == "" {
 		return nil, errors.New("forward: forward_user missing")

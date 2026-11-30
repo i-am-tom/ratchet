@@ -101,10 +101,10 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-func TestLoadForwardSecret(t *testing.T) {
+func TestLoadSecret(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "secret")
 	t.Setenv("RATCHET_WEBHOOK_SECRET", "")
-	_, err := Load("testdata/full.yaml")
+	_, err := Load("testdata/defaults.yaml")
 	if err == nil || !strings.Contains(err.Error(), "RATCHET_WEBHOOK_SECRET") {
 		t.Fatalf("got error %v, want one naming RATCHET_WEBHOOK_SECRET", err)
 	}

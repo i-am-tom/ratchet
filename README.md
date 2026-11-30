@@ -53,29 +53,25 @@ body: |                    # Body of the issue. Default: "".
 Then run the loop:
 
 ```sh
-GITHUB_TOKEN=$(gh auth token) ratchet run --config ratchet.yaml
+GITHUB_TOKEN=$(gh auth token) RATCHET_WEBHOOK_SECRET=$(openssl rand -hex 32) \
+  ratchet --config ratchet.yaml
 ```
 
-## Commands
+## Usage
 
 ```
-ratchet once [--config path] [--dry-run]
-ratchet run  [--config path] [--until-idle]
+ratchet [--config path] [--until-idle]
 ```
 
-- `once` runs a single iteration and exits. `--dry-run` prints the decisions
-  without acting on them.
-- `run` keeps the loop running until interrupted. `--until-idle` exits once
-  only a human can unblock the loop.
-
-The config path defaults to `ratchet.yaml`.
+Ratchet keeps the loop running until interrupted, driven by webhook
+deliveries (see [Webhooks](#webhooks)). `--until-idle` exits once only a
+human can unblock the loop. The config path defaults to `ratchet.yaml`.
 
 ## Environment variables
 
 - `GITHUB_TOKEN` (required): the token Ratchet acts with.
-- `RATCHET_WEBHOOK_SECRET` (required if the webhook listener is used): the
-  secret webhook deliveries are verified against. Without it, the loop still
-  runs, driven only by startup and worker exits.
+- `RATCHET_WEBHOOK_SECRET` (required): the secret webhook deliveries are
+  verified against.
 
 ## Scheduled tasks
 
@@ -97,7 +93,7 @@ let Ratchet forward them itself:
 2. In `ratchet.yaml`, set `forward: true` and `forward_user` to a `gh`
    account with admin access to the repository.
 3. Export `RATCHET_WEBHOOK_SECRET` (a random string, e.g. one generated with
-   `openssl rand -hex 32`) and run `ratchet run`.
+   `openssl rand -hex 32`) and run `ratchet`.
 
 Ratchet then runs `gh webhook forward` for you: it creates a temporary
 webhook on the repository and relays deliveries to the local listener — no

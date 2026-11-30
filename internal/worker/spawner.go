@@ -167,7 +167,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			if serr := s.ship(context.Background(), dir, path, d.Number, prompt, log); serr != nil {
 				fmt.Fprintf(log, "ratchet: %v\n", serr)
 				werr = serr
-			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, d.RemoveReady, d.LastComment, subject(path, prompt.Title), log); prompt.NeedsReview && !reviewed {
+			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, d.RemoveReady, prompt.Seen, subject(path, prompt.Title), log); prompt.NeedsReview && !reviewed {
 				werr = errors.New("no review posted")
 				fmt.Fprintf(log, "ratchet: %v\n", werr)
 			}
@@ -194,7 +194,7 @@ func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p
 	}
 	go func() {
 		f := decide.Failed{Kind: d.Kind, Number: d.Number, State: d.State, Log: path, Status: "exit status 0"}
-		werr := s.stack(context.Background(), dir, path, p, d.LastComment, log)
+		werr := s.stack(context.Background(), dir, path, p, log)
 		if werr != nil {
 			fmt.Fprintf(log, "ratchet: %v\n", werr)
 			f.Status = werr.Error()
@@ -204,7 +204,7 @@ func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p
 	return nil
 }
 
-func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, seen time.Time, log *os.File) error {
+func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, log *os.File) error {
 	if len(p.Adopt) > 0 {
 		if err := s.worktrees.gh(ctx, dir, append([]string{"stack", "init", "--adopt"}, p.Adopt...)...); err != nil {
 			return err
@@ -215,7 +215,7 @@ func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, se
 	} else if err := s.worktrees.gh(ctx, dir, "stack", "init", p.Layers[0].Branch); err != nil {
 		return err
 	}
-	done, err := s.layers(ctx, dir, logPath, p, seen, log)
+	done, err := s.layers(ctx, dir, logPath, p, log)
 	if done == 0 {
 		return err
 	}
@@ -230,7 +230,7 @@ func (s *Spawner) stack(ctx context.Context, dir, logPath string, p Prompted, se
 	return err
 }
 
-func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, seen time.Time, log *os.File) (int, error) {
+func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, log *os.File) (int, error) {
 	for i, l := range p.Layers {
 		text, err := l.Render()
 		if err != nil {
@@ -256,7 +256,7 @@ func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, s
 		if _, err := s.commit(ctx, dir, logPath, l.Title); err != nil {
 			return i, err
 		}
-		s.post(dir, l.Number, p.Numbers, false, false, seen, subject(logPath, l.Title), log)
+		s.post(dir, l.Number, p.Numbers, false, false, p.Seen, subject(logPath, l.Title), log)
 		os.Remove(filepath.Join(dir, ".ratchet", "out.json"))
 	}
 	return len(p.Layers), nil

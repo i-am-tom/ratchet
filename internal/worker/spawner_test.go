@@ -385,6 +385,7 @@ func TestSpawnPostsSeenMarker(t *testing.T) {
 	given := func(_ context.Context, d decide.Decision) (Prompted, error) {
 		return Prompted{
 			Numbers: []int{d.Number, 9},
+			Seen:    time.Date(2026, 11, 30, 9, 31, 0, 0, time.UTC),
 			Render:  func([]string) (string, error) { return "work", nil },
 		}, nil
 	}
@@ -414,7 +415,7 @@ func TestSpawnPostsSeenMarker(t *testing.T) {
 				Kind:        "issue",
 				Number:      7,
 				Action:      "spawn issue worker",
-				LastComment: time.Date(2026, 11, 30, 9, 31, 0, 0, time.UTC),
+				LastComment: time.Date(2026, 11, 30, 9, 45, 0, 0, time.UTC),
 			}
 			if err := s.Spawn(context.Background(), d); err != nil {
 				t.Fatal(err)

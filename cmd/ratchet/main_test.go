@@ -36,6 +36,10 @@ func fakeGitHub(t *testing.T, issues string) string {
 		"pullRequests(states: MERGED": `{"data":{"repository":{"pullRequests":{"nodes":[]}}}}`,
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/comments") {
+			w.Write([]byte(`{"id":1}`))
+			return
+		}
 		var body struct{ Query string }
 		json.NewDecoder(r.Body).Decode(&body)
 		if r.Method != http.MethodPost || r.URL.Path != "/graphql" || strings.HasPrefix(body.Query, "mutation") {

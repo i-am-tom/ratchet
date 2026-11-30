@@ -1,0 +1,18 @@
+# A discussion worker spawned on a not-ready issue removes ready after commenting, so a sign-off added mid-run is visibly re-requested; one spawned on a ready issue leaves the label alone
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    comments:
+      - id: 10
+        author: owner
+  - number: 2
+    author: owner
+    ready: true
+    ready_at: 2026-01-01T10:00:00Z
+    blocked_by: [1]
+    comments:
+      - id: 20
+        author: owner
+        at: 2026-01-01T11:00:00Z

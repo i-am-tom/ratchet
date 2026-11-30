@@ -294,6 +294,34 @@ func TestSpawnDiscussionMarksComments(t *testing.T) {
 	}
 }
 
+func TestSpawnRemovesReadyAfterOwnIssueComment(t *testing.T) {
+	const replyOnly = `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"replies":[{"thread":"RT_1","body":"done","resolve":false}]}' > .ratchet/out.json`
+	for name, tc := range map[string]struct {
+		removeReady bool
+		script      string
+		want        []string
+	}{
+		"not ready at spawn":          {true, writeOut, []string{"#7"}},
+		"ready at spawn":              {false, writeOut, nil},
+		"no comment on own issue":     {true, replyOnly, nil},
+		"proposal already removed it": {true, `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"sub_issues":[{"title":"One","body":"A"}],"comments":[{"number":7,"body":"hi"}]}' > .ratchet/out.json`, []string{"#7"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			p := &poster{}
+			s := New(w, []string{"sh", "-c", tc.script}, 2, prompt, p)
+			d := decide.Decision{Kind: "issue", Number: 7, Action: decide.SpawnDiscussion, RemoveReady: tc.removeReady}
+			if err := s.Spawn(context.Background(), d); err != nil {
+				t.Fatal(err)
+			}
+			wait(t, s)
+			if _, unready := p.applied(); !reflect.DeepEqual(unready, tc.want) {
+				t.Errorf("unready = %v, want %v", unready, tc.want)
+			}
+		})
+	}
+}
+
 const proposed = "Proposed sub-issues:\n\n#### 1. One\n\nA\n\n#### 2. Two\n\nB\n\nAdd the `ready` label to create them as sub-issues and start work; comment to revise.\n\n<!-- ratchet:sub-issues\n[{\"title\":\"One\",\"body\":\"A\"},{\"title\":\"Two\",\"body\":\"B\"}]\n-->"
 
 func TestSpawnProposesSubIssues(t *testing.T) {

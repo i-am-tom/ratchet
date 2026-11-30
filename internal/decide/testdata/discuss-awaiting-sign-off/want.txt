@@ -1,5 +1,5 @@
-issue #1: spawn discussion worker (seen 10)
+issue #1: spawn discussion worker, removes ready on comment (seen 10)
 issue #2: skip: awaiting sign-off (seen 21)
 issue #3: skip: worker running (seen 30)
-issue #4: spawn discussion worker (seen 40)
+issue #4: spawn discussion worker, removes ready on comment (seen 40)
 issue #5: skip: part of #4

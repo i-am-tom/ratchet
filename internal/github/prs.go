@@ -155,6 +155,7 @@ func toPR(p pr) (decide.PR, error) {
 		CI:        "pending",
 		Mergeable: mergeable(p.Mergeable),
 		Comments:  cs,
+		ClosedBy:  decide.ParseClosedBy(p.Body),
 	}
 	if n := p.Commits.Nodes; len(n) == 1 && n[0].Commit.StatusCheckRollup != nil {
 		d.CI = ci(n[0].Commit.StatusCheckRollup.State)

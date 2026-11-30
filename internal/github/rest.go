@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -124,16 +125,57 @@ func (c *Client) CreateSubIssue(ctx context.Context, parent int, title, body str
 	return r.Number, c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/sub_issues", parent), map[string]int64{"sub_issue_id": r.ID})
 }
 
+type restIssue struct {
+	ID          int64     `json:"id"`
+	Body        string    `json:"body"`
+	PullRequest *struct{} `json:"pull_request"`
+}
+
+func (c *Client) getIssue(ctx context.Context, n int) (restIssue, error) {
+	var r restIssue
+	b, err := c.send(ctx, http.MethodGet, fmt.Sprintf("/issues/%d", n), "application/vnd.github+json", nil)
+	if err != nil {
+		return r, err
+	}
+	return r, json.Unmarshal(b, &r)
+}
+
 func (c *Client) AddBlockedBy(ctx context.Context, n, blocker int) error {
-	b, err := c.send(ctx, http.MethodGet, fmt.Sprintf("/issues/%d", blocker), "application/vnd.github+json", nil)
+	r, err := c.getIssue(ctx, blocker)
 	if err != nil {
 		return err
 	}
-	var r struct{ ID int64 }
-	if err := json.Unmarshal(b, &r); err != nil {
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/dependencies/blocked_by", n), map[string]int64{"issue_id": r.ID})
+}
+
+func (c *Client) AddClosedBy(ctx context.Context, n, target int) error {
+	r, err := c.getIssue(ctx, n)
+	if err != nil {
 		return err
 	}
-	return c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/dependencies/blocked_by", n), map[string]int64{"issue_id": r.ID})
+	if slices.Contains(decide.ParseClosedBy(r.Body), target) {
+		return nil
+	}
+	body := strings.TrimSpace(r.Body + "\n\n" + decide.ClosedByTrailer(target))
+	if err := c.do(ctx, http.MethodPatch, fmt.Sprintf("/issues/%d", n), map[string]string{"body": body}); err != nil {
+		return err
+	}
+	if r.PullRequest != nil {
+		return nil
+	}
+	t, err := c.getIssue(ctx, target)
+	if err != nil || t.PullRequest != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/dependencies/blocked_by", n), map[string]int64{"issue_id": t.ID})
+}
+
+func (c *Client) CloseRedundant(ctx context.Context, n int, target string) error {
+	body := target + " is resolved, so this is no longer needed." + c.footer
+	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/issues/%d/comments", n), map[string]string{"body": body}); err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPatch, fmt.Sprintf("/issues/%d", n), map[string]string{"state": "closed"})
 }
 
 func (c *Client) CreatePR(ctx context.Context, head, base, title, body string) error {

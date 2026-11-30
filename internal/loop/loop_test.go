@@ -52,6 +52,10 @@ func (f *fake) CloseParent(_ context.Context, issue int, summary string) error {
 	return f.record(fmt.Sprintf("close parent #%d %s", issue, summary))
 }
 
+func (f *fake) CloseRedundant(_ context.Context, n int, target string) error {
+	return f.record(fmt.Sprintf("close redundant #%d %s", n, target))
+}
+
 func (f *fake) DeleteBranch(_ context.Context, branch string) error {
 	return f.record("delete branch " + branch)
 }
@@ -168,6 +172,18 @@ issue   #17       -             -                 create sub-issues: One, Two   
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestPerformClosesRedundant(t *testing.T) {
+	f := &fake{}
+	ds := []decide.Decision{{Kind: "pr", Number: 40, Action: "close redundant", Detail: "#38"}}
+	var out bytes.Buffer
+	if err := perform(context.Background(), f, f, snap, ds, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"close redundant #40 #38"}; !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
 }
 

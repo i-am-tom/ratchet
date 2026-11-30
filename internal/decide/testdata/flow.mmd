@@ -60,13 +60,23 @@ flowchart TD
     issue28 -->|no| issue23
     issue29["p := s.parentOf(i.Number)"]
     issue29 --> issue28
-    issue30("skip(#quot;closed by #N#quot;, p)")
-    issue31{"p != 0"}
-    issue31 -->|yes| issue30
-    issue31 -->|no| issue29
-    issue32["p := s.closedBy(i.Number)"]
-    issue32 --> issue31
-    issue_start --> issue32
+    issue30("s.discuss(r, i, skip(#quot;closed by #N (open)#quot;, i.ClosedBy[0]))")
+    issue31("Decision{Action: CloseRedundant, Detail: fmt.Sprintf(#quot;#%d#quot;, n)}")
+    issue32{"ok"}
+    issue32 -->|yes| issue31
+    issue32 -->|no| issue30
+    issue33["n, ok := s.resolved(i.ClosedBy)"]
+    issue33 --> issue32
+    issue34{"len(i.ClosedBy) #gt; 0 #amp;#amp; (s.trusted(i.Author) || i.Author == s.Bot)"}
+    issue34 -->|yes| issue33
+    issue34 -->|no| issue29
+    issue35("skip(#quot;closed by #N#quot;, p)")
+    issue36{"p != 0"}
+    issue36 -->|yes| issue35
+    issue36 -->|no| issue34
+    issue37["p := s.closedBy(i.Number)"]
+    issue37 --> issue36
+    issue_start --> issue37
   end
   subgraph discuss
     discuss_start([discuss])
@@ -187,23 +197,33 @@ flowchart TD
     pr29 -->|no| pr24
     pr30["why := s.outstanding(p)"]
     pr30 --> pr29
-    pr31("Decision{Action: Retarget, Detail: s.mergedBase(p)}")
-    pr32{"s.mergedBase(p) != #quot;#quot;"}
-    pr32 -->|yes| pr31
-    pr32 -->|no| pr30
-    pr33("skip(#quot;worker running#quot;)")
-    pr34{"slices.Contains(r.PRs, p.Number)"}
-    pr34 -->|yes| pr33
-    pr34 -->|no| pr32
-    pr35("skip(#quot;stack worker running on #N#quot;, n)")
-    pr36{"n != 0"}
-    pr36 -->|yes| pr35
-    pr36 -->|no| pr34
-    pr37("skip(#quot;untrusted author#quot;)")
-    pr38{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
-    pr38 -->|yes| pr37
-    pr38 -->|no| pr36
-    pr39["n := s.stackOf(r, p.Number)"]
-    pr39 --> pr38
-    pr_start --> pr39
+    pr31("skip(#quot;closed by #N (open)#quot;, p.ClosedBy[0])")
+    pr32("Decision{Action: CloseRedundant, Detail: fmt.Sprintf(#quot;#%d#quot;, n)}")
+    pr33{"ok"}
+    pr33 -->|yes| pr32
+    pr33 -->|no| pr31
+    pr34["n, ok := s.resolved(p.ClosedBy)"]
+    pr34 --> pr33
+    pr35{"len(p.ClosedBy) #gt; 0"}
+    pr35 -->|yes| pr34
+    pr35 -->|no| pr30
+    pr36("Decision{Action: Retarget, Detail: s.mergedBase(p)}")
+    pr37{"s.mergedBase(p) != #quot;#quot;"}
+    pr37 -->|yes| pr36
+    pr37 -->|no| pr35
+    pr38("skip(#quot;worker running#quot;)")
+    pr39{"slices.Contains(r.PRs, p.Number)"}
+    pr39 -->|yes| pr38
+    pr39 -->|no| pr37
+    pr40("skip(#quot;stack worker running on #N#quot;, n)")
+    pr41{"n != 0"}
+    pr41 -->|yes| pr40
+    pr41 -->|no| pr39
+    pr42("skip(#quot;untrusted author#quot;)")
+    pr43{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr43 -->|yes| pr42
+    pr43 -->|no| pr41
+    pr44["n := s.stackOf(r, p.Number)"]
+    pr44 --> pr43
+    pr_start --> pr44
   end

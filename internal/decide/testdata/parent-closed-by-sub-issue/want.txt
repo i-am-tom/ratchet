@@ -1,0 +1,4 @@
+issue #1: spawn stack worker: #3
+issue #2: skip: closed by #4 (open)
+issue #3: skip: part of #1
+issue #4: spawn issue worker

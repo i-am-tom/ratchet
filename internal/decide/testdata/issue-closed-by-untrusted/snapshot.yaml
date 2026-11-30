@@ -1,0 +1,7 @@
+# A closed-by trailer on an untrusted author's issue is ignored
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: stranger
+    closed_by: [2]

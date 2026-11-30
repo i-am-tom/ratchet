@@ -3,7 +3,9 @@ package decide
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -25,6 +27,7 @@ const (
 	UpdateBranch    Action = "update branch"
 	RequestReReview Action = "request re-review"
 	CloseParent     Action = "close parent"
+	CloseRedundant  Action = "close redundant"
 	CreateSubIssues Action = "create sub-issues"
 	Delete          Action = "delete"
 	ReportFailed    Action = "report failed worker"
@@ -83,6 +86,7 @@ type Issue struct {
 	SubIssues []SubIssue `yaml:"sub_issues"`
 	PRs       []int      `yaml:"prs"`
 	BlockedBy []int      `yaml:"blocked_by"`
+	ClosedBy  []int      `yaml:"closed_by"`
 	Ready     bool       `yaml:"ready"`
 	ReadyAt   time.Time  `yaml:"ready_at"`
 }
@@ -107,6 +111,7 @@ type PR struct {
 	Comments  []Comment `yaml:"comments"`
 	Threads   []Thread  `yaml:"threads"`
 	Closes    []Issue   `yaml:"closes"`
+	ClosedBy  []int     `yaml:"closed_by"`
 }
 
 type Comment struct {
@@ -320,6 +325,12 @@ func issue(s Snapshot, r Running, i Issue) Decision {
 	if p := s.closedBy(i.Number); p != 0 {
 		return skip("closed by #N", p)
 	}
+	if len(i.ClosedBy) > 0 && (s.trusted(i.Author) || i.Author == s.Bot) {
+		if n, ok := s.resolved(i.ClosedBy); ok {
+			return Decision{Action: CloseRedundant, Detail: fmt.Sprintf("#%d", n)}
+		}
+		return s.discuss(r, i, skip("closed by #N (open)", i.ClosedBy[0]))
+	}
 	if p := s.parentOf(i.Number); p != 0 {
 		d := skip("part of #N", p)
 		if len(i.PRs) > 0 || slices.Contains(r.Stacks, p) || issue(s, r, s.find(p)).Action == SpawnStack && !s.awaitingSignOff(i) {
@@ -400,6 +411,7 @@ func parent(s Snapshot, r Running, i Issue) Decision {
 		open = append(open, sub.Number)
 		switch si := s.find(sub.Number); {
 		case s.closedBy(si.Number) != 0:
+		case len(si.ClosedBy) > 0:
 		case len(si.PRs) > 0:
 			for _, p := range si.PRs {
 				if slices.Contains(r.PRs, p) {
@@ -439,6 +451,45 @@ func (s Snapshot) headOf(pr int) string {
 		}
 	}
 	return ""
+}
+
+func (s Snapshot) resolved(ns []int) (int, bool) {
+	for _, n := range ns {
+		if !s.openItem(n) {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+func (s Snapshot) openItem(n int) bool {
+	for _, i := range s.Issues {
+		if i.Number == n {
+			return true
+		}
+	}
+	for _, p := range s.PRs {
+		if p.Number == n {
+			return true
+		}
+	}
+	return false
+}
+
+var closedByLine = regexp.MustCompile(`(?mi)^closed by #(\d+)\s*$`)
+
+func ClosedByTrailer(n int) string {
+	return fmt.Sprintf("Closed by #%d", n)
+}
+
+func ParseClosedBy(body string) []int {
+	var ns []int
+	for _, m := range closedByLine.FindAllStringSubmatch(body, -1) {
+		if n, err := strconv.Atoi(m[1]); err == nil && !slices.Contains(ns, n) {
+			ns = append(ns, n)
+		}
+	}
+	return ns
 }
 
 func (s Snapshot) closedBy(n int) int {
@@ -491,6 +542,12 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return skip("worker running")
 	case s.mergedBase(p) != "":
 		return Decision{Action: Retarget, Detail: s.mergedBase(p)}
+	}
+	if len(p.ClosedBy) > 0 {
+		if n, ok := s.resolved(p.ClosedBy); ok {
+			return Decision{Action: CloseRedundant, Detail: fmt.Sprintf("#%d", n)}
+		}
+		return skip("closed by #N (open)", p.ClosedBy[0])
 	}
 	if why := s.outstanding(p); len(why) > 0 {
 		d := s.spawnPR(p, strings.Join(why, ", "))

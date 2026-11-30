@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
-base=$(git merge-base "$1" HEAD 2>/dev/null || git merge-base "origin/$1" HEAD)
+base=$(git merge-base "origin/$1" HEAD 2>/dev/null || git merge-base "$1" HEAD)
 testdata=internal/decide/testdata
 
 funcs() {

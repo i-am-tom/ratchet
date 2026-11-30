@@ -1,0 +1,2 @@
+issue #1: spawn discussion worker, removes ready on comment (seen 10)
+issue #2: spawn discussion worker (seen 20)

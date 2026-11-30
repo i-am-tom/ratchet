@@ -1,4 +1,4 @@
 issue #1: spawn stack worker: #3
 issue #2: skip: part of #1
 issue #3: skip: part of #1
-issue #4: spawn discussion worker
+issue #4: spawn discussion worker, removes ready on comment

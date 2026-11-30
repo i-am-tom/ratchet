@@ -160,6 +160,7 @@ type Decision struct {
 	State       string
 	Adopt       []string
 	Stacked     bool
+	RemoveReady bool
 	Covers      []int
 	Layers      []int
 	SubIssues   []Proposed
@@ -179,6 +180,9 @@ func (d Decision) String() string {
 	}
 	if len(d.Covers) > 0 {
 		s += ", covers " + Refs(d.Covers)
+	}
+	if d.Action == SpawnDiscussion && d.RemoveReady {
+		s += ", removes ready on comment"
 	}
 	if d.LastComment != 0 {
 		s += fmt.Sprintf(" (seen %d)", d.LastComment)
@@ -357,7 +361,7 @@ func (s Snapshot) discuss(r Running, i Issue, d Decision) Decision {
 	case slices.Contains(r.Issues, i.Number):
 		return skip("worker running")
 	}
-	return Decision{Action: SpawnDiscussion}
+	return Decision{Action: SpawnDiscussion, RemoveReady: !i.Ready}
 }
 
 func (s Snapshot) awaitingSignOff(i Issue) bool {

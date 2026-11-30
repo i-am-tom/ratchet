@@ -70,7 +70,7 @@ flowchart TD
   end
   subgraph discuss
     discuss_start([discuss])
-    discuss0("Decision{Action: SpawnDiscussion}")
+    discuss0("Decision{Action: SpawnDiscussion, RemoveReady: !i.Ready}")
     discuss1("skip(#quot;worker running#quot;)")
     discuss2{"slices.Contains(r.Issues, i.Number)"}
     discuss2 -->|yes| discuss1

@@ -167,7 +167,7 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 			if serr := s.ship(context.Background(), dir, path, d.Number, prompt, log); serr != nil {
 				fmt.Fprintf(log, "ratchet: %v\n", serr)
 				werr = serr
-			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, log); prompt.NeedsReview && !reviewed {
+			} else if reviewed := s.post(dir, d.Number, prompt.Numbers, d.Action == decide.SpawnDiscussion, d.RemoveReady, log); prompt.NeedsReview && !reviewed {
 				werr = errors.New("no review posted")
 				fmt.Fprintf(log, "ratchet: %v\n", werr)
 			}
@@ -256,7 +256,7 @@ func (s *Spawner) layers(ctx context.Context, dir, logPath string, p Prompted, l
 		if _, err := s.commit(ctx, dir, logPath, l.Title); err != nil {
 			return i, err
 		}
-		s.post(dir, l.Number, p.Numbers, false, log)
+		s.post(dir, l.Number, p.Numbers, false, false, log)
 		os.Remove(filepath.Join(dir, ".ratchet", "out.json"))
 	}
 	return len(p.Layers), nil
@@ -287,7 +287,7 @@ func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log
 	s.finish(k, &f)
 }
 
-func (s *Spawner) post(dir string, n int, given []int, discussion bool, log io.Writer) bool {
+func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady bool, log io.Writer) bool {
 	data, err := os.ReadFile(filepath.Join(dir, ".ratchet", "out.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false
@@ -316,6 +316,7 @@ func (s *Spawner) post(dir string, n int, given []int, discussion bool, log io.W
 		}
 	}
 	proposal := ""
+	unreadied := false
 	if len(o.SubIssues) > 0 {
 		subs := make([]decide.Proposed, len(o.SubIssues))
 		for k, sub := range o.SubIssues {
@@ -326,11 +327,13 @@ func (s *Spawner) post(dir string, n int, given []int, discussion bool, log io.W
 			fmt.Fprintf(log, "ratchet: proposal: %v\n", err)
 		} else {
 			proposal = proposalBody(subs, marker)
+			unreadied = true
 			if err := s.poster.RemoveReady(ctx, n); err != nil {
 				fmt.Fprintf(log, "ratchet: remove ready from #%d: %v\n", n, err)
 			}
 		}
 	}
+	commented := false
 	for _, c := range o.Comments {
 		body := c.Body
 		if proposal != "" && c.Number == n {
@@ -342,11 +345,18 @@ func (s *Spawner) post(dir string, n int, given []int, discussion bool, log io.W
 		}
 		if _, err := s.poster.Comment(ctx, c.Number, body); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
+		} else if c.Number == n {
+			commented = true
 		}
 	}
 	if proposal != "" {
 		if _, err := s.poster.Comment(ctx, n, proposal); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
+		}
+	}
+	if removeReady && commented && !unreadied {
+		if err := s.poster.RemoveReady(ctx, n); err != nil {
+			fmt.Fprintf(log, "ratchet: remove ready from #%d: %v\n", n, err)
 		}
 	}
 	for _, r := range o.Replies {

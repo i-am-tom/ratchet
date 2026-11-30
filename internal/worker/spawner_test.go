@@ -173,7 +173,11 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	}
 	wait(t, s)
 	log := filepath.Join(w.Checkout, ".ratchet", "logs", "issue-7-20260102T030405Z.log")
-	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 1", Log: log}
+	out, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := decide.Failed{Kind: "issue", Number: 7, State: "comment 1", Status: "exit status 1", Log: log, Output: string(out)}
 	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after exit = %+v", got)
 	}
@@ -181,10 +185,6 @@ func TestSpawnRunsCommandInWorktree(t *testing.T) {
 	failed.Report = 99
 	if got := s.Running(); !reflect.DeepEqual(got, decide.Running{Limit: 2, Failed: []decide.Failed{failed}}) {
 		t.Errorf("running after report = %+v", got)
-	}
-	out, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(lines) != 5 || lines[0] != "work on issue #7: spawn issue worker" || lines[1] != head || filepath.Base(lines[2]) != "issue-7" || lines[3] != "unsetunset" || lines[4] != "ratchet: exit status 1" {
@@ -1045,5 +1045,9 @@ func TestSpawnDeletesLogOfSuccessfulRun(t *testing.T) {
 	}
 	if want := "ratchet: issue-7 exit status 0\n"; stderr.String() != want {
 		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+	failed := s.Running().Failed
+	if len(failed) != 1 || failed[0].Log != "" || failed[0].Output != "work on issue #7: spawn issue worker" {
+		t.Errorf("failed = %+v, want one with empty log and the session output", failed)
 	}
 }

@@ -278,6 +278,7 @@ func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log
 		fmt.Fprintf(log, "ratchet: %v\n", rerr)
 	}
 	log.Close()
+	f.Output = tail(path)
 	if ok && rerr == nil && os.Remove(path) == nil {
 		fmt.Fprintf(s.Stderr, "ratchet: %s %s\n", k, status)
 		f.Log = ""
@@ -285,6 +286,16 @@ func (s *Spawner) conclude(k, path, status string, ok bool, f decide.Failed, log
 		fmt.Fprintf(s.Stderr, "ratchet: %s %s, log: %s\n", k, status, path)
 	}
 	s.finish(k, &f)
+}
+
+const outputLimit = 50_000
+
+func tail(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) <= outputLimit {
+		return string(data)
+	}
+	return "(truncated)\n" + string(data[len(data)-outputLimit:])
 }
 
 func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady bool, seen time.Time, summary string, log io.Writer) bool {

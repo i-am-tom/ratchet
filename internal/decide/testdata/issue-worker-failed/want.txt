@@ -1,1 +1,1 @@
-issue #1: report failed worker: exit status 1, log .ratchet/logs/issue-1.log
+issue #1: report failed worker: exit status 1

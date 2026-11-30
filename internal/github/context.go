@@ -104,7 +104,7 @@ func (c *Client) PRContext(ctx context.Context, n int, last time.Time) (worker.P
 						IsResolved bool
 						Path       string
 						Line       *int
-						Comments   struct{ Nodes []comment } `graphql:"comments(first: 50)"`
+						Comments   struct{ Nodes []comment } `graphql:"comments(last: 50)"`
 					}
 				} `graphql:"reviewThreads(first: 100)"`
 				ClosingIssuesReferences struct {

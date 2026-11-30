@@ -88,6 +88,9 @@ func TestPRContext(t *testing.T) {
 	if req := (*bodies)[1]; !strings.Contains(req, "pullRequest(number: $number)") || !strings.Contains(req, `"number":12`) {
 		t.Errorf("request: %s", req)
 	}
+	if req := (*bodies)[1]; !strings.Contains(req, "comments(last: 50)") || strings.Contains(req, "comments(first:") {
+		t.Errorf("thread comments must use the same newest-first window as the snapshot: %s", req)
+	}
 	if req := (*bodies)[2]; !strings.Contains(req, "/compare/main...abc123") {
 		t.Errorf("diff request: %s", req)
 	}

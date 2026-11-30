@@ -27,6 +27,10 @@ func TestPositionalArg(t *testing.T) {
 const spawnable = `{"number":1,"author":{"login":"owner"},"title":"Do it","body":"Do it","labels":{"nodes":[{"name":"ready"}]},"comments":{"nodes":[]},"subIssues":{"nodes":[]},"closedByPullRequestsReferences":{"nodes":[]},"blockedBy":{"nodes":[]}}`
 
 func fakeGitHub(t *testing.T, issues string) string {
+	return gatedGitHub(t, issues, nil)
+}
+
+func gatedGitHub(t *testing.T, issues string, gate func()) string {
 	responses := map[string]string{
 		"viewer":                      `{"data":{"viewer":{"login":"intern-beef"}}}`,
 		"issue(number:":               `{"data":{"repository":{"issue":{"number":1,"title":"Do it","author":{"login":"owner"},"body":"Do it","comments":{"nodes":[]},"subIssues":{"nodes":[]}}}}}`,
@@ -45,6 +49,9 @@ func fakeGitHub(t *testing.T, issues string) string {
 			t.Errorf("write: %s %s %s", r.Method, r.URL.Path, body.Query)
 			http.Error(w, "write", http.StatusForbidden)
 			return
+		}
+		if gate != nil && strings.Contains(body.Query, "issues(states: OPEN") {
+			gate()
 		}
 		for k, v := range responses {
 			if strings.Contains(body.Query, k) {
@@ -101,6 +108,51 @@ func TestRunUntilIdleExits(t *testing.T) {
 	args := []string{"--config", writeConfig(t, readCheck), "--until-idle"}
 	if code := run(context.Background(), args, fakeGitHub(t, ""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+}
+
+func TestRunStopsForwarderBeforeExit(t *testing.T) {
+	dir := t.TempDir()
+	ready := filepath.Join(dir, "ready")
+	marker := filepath.Join(dir, "cleaned")
+	stub := filepath.Join(dir, "gh")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = auth ]; then echo t0k3n; exit 0; fi\n" +
+		"trap 'echo done > '" + marker + "'; exit 0' INT\n" +
+		"echo ok > '" + ready + "'\n" +
+		"while true; do sleep 1; done\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	path := writeConfig(t, readCheck)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString("forward: true\nforward_user: hubuser\n"); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	api := gatedGitHub(t, "", func() {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			if _, err := os.Stat(ready); err == nil || time.Now().After(deadline) {
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	})
+
+	var stdout, stderr bytes.Buffer
+	args := []string{"--config", path, "--until-idle"}
+	if code := run(context.Background(), args, api, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Errorf("forwarder was not interrupted before run returned; stderr = %s", stderr.String())
 	}
 }
 

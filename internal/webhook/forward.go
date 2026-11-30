@@ -1,6 +1,7 @@
 package webhook
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -14,6 +15,8 @@ import (
 const events = "check_suite,issue_comment,issue_dependencies,issues,pull_request,pull_request_review,pull_request_review_comment,pull_request_review_thread,push,sub_issues"
 
 const maxBackoff = 5 * time.Minute
+
+var killDelay = 5 * time.Second
 
 func Forward(ctx context.Context, repo, user, url, secret string, stderr io.Writer) {
 	forward(ctx, "gh", repo, user, url, secret, 5*time.Second, stderr)
@@ -53,12 +56,44 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 		return fmt.Errorf("gh auth token --user %s: %w", user, err)
 	}
 
+	var buf bytes.Buffer
 	cmd := exec.CommandContext(ctx, gh, "webhook", "forward", "--repo="+repo, "--events="+events, "--url="+url, "--secret="+secret)
 	cmd.Env = append(env, "GH_TOKEN="+strings.TrimSpace(string(token)))
-	cmd.Stderr = stderr
+	cmd.Stderr = io.MultiWriter(stderr, &buf)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var kill *time.Timer
 	cmd.Cancel = func() error {
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		pid := cmd.Process.Pid
+		kill = time.AfterFunc(killDelay, func() { syscall.Kill(-pid, syscall.SIGKILL) })
+		return syscall.Kill(-pid, syscall.SIGINT)
 	}
-	return cmd.Run()
+	err = cmd.Run()
+	if kill != nil {
+		kill.Stop()
+	}
+	if err != nil && ctx.Err() == nil && strings.Contains(buf.String(), "Hook already exists") {
+		deleteHooks(ctx, gh, repo, cmd.Env, stderr)
+	}
+	return err
+}
+
+func deleteHooks(ctx context.Context, gh, repo string, env []string, stderr io.Writer) {
+	list := exec.CommandContext(ctx, gh, "api", "repos/"+repo+"/hooks", "--jq", `.[] | select(.name == "cli") | .id`)
+	list.Env = env
+	list.Stderr = stderr
+	out, err := list.Output()
+	if err != nil {
+		fmt.Fprintf(stderr, "ratchet: listing %s hooks: %v\n", repo, err)
+		return
+	}
+	for _, id := range strings.Fields(string(out)) {
+		del := exec.CommandContext(ctx, gh, "api", "--method=DELETE", "repos/"+repo+"/hooks/"+id)
+		del.Env = env
+		del.Stderr = stderr
+		if err := del.Run(); err != nil {
+			fmt.Fprintf(stderr, "ratchet: deleting leftover hook %s on %s: %v\n", id, repo, err)
+		} else {
+			fmt.Fprintf(stderr, "ratchet: deleted leftover cli hook %s on %s\n", id, repo)
+		}
+	}
 }

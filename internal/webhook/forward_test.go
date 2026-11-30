@@ -61,11 +61,16 @@ func TestForwardRestartsUntilCancelled(t *testing.T) {
 }
 
 func TestRunKillsProcessGroupOnCancel(t *testing.T) {
+	old := killDelay
+	killDelay = 50 * time.Millisecond
+	t.Cleanup(func() { killDelay = old })
+
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "pid")
 	stub := filepath.Join(dir, "gh")
 	script := "#!/bin/sh\n" +
 		"if [ \"$1\" = auth ]; then echo t0k3n; exit 0; fi\n" +
+		"trap '' INT\n" +
 		"sleep 60 &\n" +
 		"echo $! > '" + pidFile + "'\n" +
 		"wait\n"
@@ -99,5 +104,94 @@ func TestRunKillsProcessGroupOnCancel(t *testing.T) {
 			t.Fatalf("child %d survived cancellation", pid)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestRunInterruptsBeforeKillOnCancel(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "cleaned")
+	ready := filepath.Join(dir, "ready")
+	stub := filepath.Join(dir, "gh")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = auth ]; then echo t0k3n; exit 0; fi\n" +
+		"trap 'echo done > '" + marker + "'; exit 0' INT\n" +
+		"echo ok > '" + ready + "'\n" +
+		"while true; do sleep 1; done\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		run(ctx, stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", io.Discard)
+		close(done)
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("stub never started")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
+
+	for {
+		if _, err := os.Stat(marker); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("stub was killed before its INT trap could clean up")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestRunDeletesLeftoverHook(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "args")
+	stub := filepath.Join(dir, "gh")
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = auth ]; then echo t0k3n; exit 0; fi\n" +
+		"if [ \"$1\" = api ]; then\n" +
+		"  echo \"$@ GH_TOKEN=$GH_TOKEN\" >> '" + out + "'\n" +
+		"  case \"$*\" in *--jq*) echo 123; echo 456;; esac\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"echo 'Error: error creating webhook: HTTP 422: Validation Failed' >&2\n" +
+		"echo 'Hook already exists on this repository' >&2\n" +
+		"exit 1\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var stderr bytes.Buffer
+	if err := run(context.Background(), stub, "a/b", "hubuser", "http://127.0.0.1:1", "s3cret", &stderr); err == nil {
+		t.Fatal("run succeeded, want an error")
+	}
+
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("api was never called: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("api calls = %q, want 3", lines)
+	}
+	if want := `api repos/a/b/hooks --jq .[] | select(.name == "cli") | .id GH_TOKEN=t0k3n`; lines[0] != want {
+		t.Errorf("args = %q, want %q", lines[0], want)
+	}
+	for i, id := range []string{"123", "456"} {
+		if want := "api --method=DELETE repos/a/b/hooks/" + id + " GH_TOKEN=t0k3n"; lines[i+1] != want {
+			t.Errorf("args = %q, want %q", lines[i+1], want)
+		}
+	}
+	if !strings.Contains(stderr.String(), "Hook already exists") {
+		t.Errorf("stderr = %q, want the forwarded gh error", stderr.String())
 	}
 }

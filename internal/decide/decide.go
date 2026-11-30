@@ -511,7 +511,31 @@ func pr(s Snapshot, r Running, p PR) Decision {
 	if p.CI == "success" && !s.reviewedByBot(p) {
 		return Decision{Action: SpawnReview}
 	}
+	if s.changesRequestedByBot(p) {
+		return Decision{Action: SpawnPR, Detail: "changes requested", Stacked: s.above(p) >= 0 || s.below(p) >= 0}
+	}
 	return skip("awaiting review")
+}
+
+// changesRequestedByBot reports whether the bot's latest review on the current
+// head requested changes. Once the bot has requested changes on two distinct
+// commits of the same PR, it reports false so the owner breaks the tie instead
+// of the PR and review workers ping-ponging indefinitely.
+func (s Snapshot) changesRequestedByBot(p PR) bool {
+	var latest Review
+	commits := map[string]bool{}
+	for _, v := range p.Reviews {
+		if v.Author != s.Bot {
+			continue
+		}
+		if v.State == "CHANGES_REQUESTED" {
+			commits[v.Commit] = true
+		}
+		if v.Commit == p.SHA && !v.At.Before(latest.At) {
+			latest = v
+		}
+	}
+	return latest.State == "CHANGES_REQUESTED" && len(commits) < 2
 }
 
 func (s Snapshot) reviewedByBot(p PR) bool {

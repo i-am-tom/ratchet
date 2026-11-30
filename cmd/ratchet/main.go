@@ -67,15 +67,17 @@ func run(ctx context.Context, args []string, api string, stdout, stderr io.Write
 	failed := make(chan struct{}, 1)
 	if cfg.Forward {
 		fctx, cancel := context.WithCancel(ctx)
-		defer cancel()
 		ctx = fctx
+		stopped := make(chan struct{})
 		go func() {
+			defer close(stopped)
+			defer cancel()
 			if err := webhook.Forward(fctx, cfg.Repo, cfg.ForwardUser, localURL(ln.Addr()), cfg.WebhookSecret, stderr); err != nil {
 				fmt.Fprintln(stderr, "ratchet: webhook forwarding failed:", err)
 				failed <- struct{}{}
 			}
-			cancel()
 		}()
+		defer func() { cancel(); <-stopped }()
 	}
 	go func() {
 		for range s.Exited {

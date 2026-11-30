@@ -34,8 +34,10 @@ type poster struct {
 	edits     []string
 	unready   []string
 	prs       []string
+	prEdits   []string
 	closes    []string
 	reviews   []string
+	issues    []string
 	reviewErr error
 }
 
@@ -83,6 +85,19 @@ func (p *poster) RemoveReady(_ context.Context, n int) error {
 	return nil
 }
 
+func (p *poster) OpenIssue(_ context.Context, title, body string) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.issues = append(p.issues, fmt.Sprintf("%s: %s", title, body))
+	return 100 + len(p.issues), nil
+}
+
+func (p *poster) followUps() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.issues
+}
+
 func (p *poster) CreatePR(_ context.Context, head, base, title, body string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -94,6 +109,19 @@ func (p *poster) opened() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.prs
+}
+
+func (p *poster) EditPRBody(_ context.Context, n int, body string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.prEdits = append(p.prEdits, fmt.Sprintf("#%d: %s", n, body))
+	return nil
+}
+
+func (p *poster) prBodies() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.prEdits
 }
 
 func (p *poster) EnsureBodyCloses(_ context.Context, head string, n int) error {
@@ -305,6 +333,24 @@ func TestSpawnProposesSubIssuesWithoutComment(t *testing.T) {
 	}
 }
 
+func TestSpawnOpensFollowUpIssues(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '{"issues":[{"title":"One","body":"A"},{"title":"Two","body":"B"}],"comments":[{"number":7,"body":"Done."}]}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	if is := p.followUps(); !reflect.DeepEqual(is, []string{"One: A", "Two: B"}) {
+		t.Errorf("issues = %v", is)
+	}
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: Done.", "#7: Opened follow-up issues: #101, #102"}) {
+		t.Errorf("comments = %v", cs)
+	}
+}
+
 func TestSpawnPostsNothing(t *testing.T) {
 	for name, script := range map[string]string{
 		"on failure":    writeOut + "; exit 1",
@@ -414,6 +460,46 @@ func TestShipCommitsPushesAndOpensPR(t *testing.T) {
 	}
 }
 
+func bodyScript(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "pr-body")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+content+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestShipOpensPRWithScriptBody(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	worker := `cat > /dev/null; touch new.go; mkdir -p .ratchet; printf '{"description":"Adds the thing."}' > .ratchet/out.json; echo 'Add the thing'`
+	s := New(w, []string{"sh", "-c", worker}, 2, issuePrompt, p)
+	s.PRBody = bodyScript(t, `echo "$RATCHET_PR_DESCRIPTION Changes against $1 in $(basename "$PWD")."`)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Adds the thing. Changes against main in issue-7.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
+func TestShipOpensPRWhenBodyScriptFails(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Add the thing'"}, 2, issuePrompt, p)
+	s.PRBody = bodyScript(t, "exit 1")
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Closes #7"}
+	if !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
 func TestShipResumedBranchWithoutNewChanges(t *testing.T) {
 	w, head := setup(t)
 	up := upstreamOf(w)
@@ -499,6 +585,36 @@ func TestShipPushesRebasedPRBranch(t *testing.T) {
 	}
 	if len(p.opened()) != 0 {
 		t.Errorf("prs = %v", p.opened())
+	}
+	if len(p.prBodies()) != 0 {
+		t.Errorf("pr edits = %v", p.prBodies())
+	}
+}
+
+func TestShipEditsPRBody(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers: []int{d.Number, 7},
+			Spec:    Spec{Head: "feat", Base: "main"},
+			Title:   "Fix the thing",
+			Render:  func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	p := &poster{}
+	s := New(w, []string{"sh", "-c", "cat > /dev/null"}, 2, prPrompt, p)
+	s.PRBody = bodyScript(t, `echo "Changes against $1 in $(basename "$PWD")."`)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"#12: Changes against main in pr-12.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.prBodies(), want) {
+		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
 	}
 }
 
@@ -682,6 +798,7 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	}
 	p := &poster{}
 	s := New(w, []string{"sh", "-c", "cat > /dev/null; touch new.go; echo 'Fix it'"}, 2, prPrompt, p)
+	s.PRBody = bodyScript(t, `echo "Changes against $1."`)
 	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
 		t.Fatal(err)
 	}
@@ -689,6 +806,9 @@ func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	want := []string{"stack checkout feat", "stack rebase", "stack rebase", "stack push"}
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	if len(p.prBodies()) != 0 {
+		t.Errorf("pr edits = %v", p.prBodies())
 	}
 }
 

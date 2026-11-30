@@ -27,6 +27,7 @@ type Config struct {
 	ForwardUser   string
 	WebhookSecret string
 	Tasks         []decide.Task
+	PRBody        string
 }
 
 type file struct {
@@ -40,7 +41,8 @@ type file struct {
 		Command     []string `yaml:"command"`
 		MaxParallel int      `yaml:"max_parallel"`
 	} `yaml:"worker"`
-	Tasks []string `yaml:"tasks"`
+	Tasks  []string `yaml:"tasks"`
+	PRBody string   `yaml:"pr_body"`
 }
 
 func Load(path string) (*Config, error) {
@@ -94,6 +96,18 @@ func Load(path string) (*Config, error) {
 		}
 		tasks = append(tasks, t)
 	}
+	if f.PRBody != "" {
+		if !filepath.IsAbs(f.PRBody) {
+			f.PRBody = filepath.Join(filepath.Dir(path), f.PRBody)
+		}
+		info, err := os.Stat(f.PRBody)
+		if err != nil {
+			return nil, fmt.Errorf("pr_body: %w", err)
+		}
+		if info.IsDir() || info.Mode().Perm()&0o111 == 0 {
+			return nil, fmt.Errorf("pr_body: %s is not an executable file", f.PRBody)
+		}
+	}
 
 	c := &Config{
 		Repo:          f.Repo,
@@ -106,6 +120,7 @@ func Load(path string) (*Config, error) {
 		ForwardUser:   f.ForwardUser,
 		WebhookSecret: secret,
 		Tasks:         tasks,
+		PRBody:        f.PRBody,
 	}
 	if c.Listen == "" {
 		c.Listen = ":8080"

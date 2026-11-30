@@ -67,8 +67,8 @@ func (f *fake) Comment(_ context.Context, n int, body string) (int64, error) {
 	return 42, f.record(fmt.Sprintf("comment #%d %s", n, body))
 }
 
-func (f *fake) OpenIssue(_ context.Context, title, body string) error {
-	return f.record("open issue " + title + ": " + body)
+func (f *fake) OpenIssue(_ context.Context, title, body string) (int, error) {
+	return 42, f.record("open issue " + title + ": " + body)
 }
 
 func (f *fake) CreateSubIssue(_ context.Context, parent int, title, body string) (int, error) {

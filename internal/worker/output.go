@@ -9,11 +9,13 @@ import (
 )
 
 type Output struct {
-	Comments  []OutputComment  `json:"comments"`
-	Replies   []OutputReply    `json:"replies"`
-	IssueBody string           `json:"issue_body"`
-	SubIssues []OutputSubIssue `json:"sub_issues"`
-	Review    *OutputReview    `json:"review"`
+	Comments    []OutputComment  `json:"comments"`
+	Replies     []OutputReply    `json:"replies"`
+	IssueBody   string           `json:"issue_body"`
+	SubIssues   []OutputSubIssue `json:"sub_issues"`
+	Issues      []OutputSubIssue `json:"issues"`
+	Review      *OutputReview    `json:"review"`
+	Description string           `json:"description"`
 }
 
 type OutputReview struct {
@@ -74,6 +76,11 @@ func ParseOutput(data []byte, given []int) (Output, error) {
 	for _, sub := range o.SubIssues {
 		if sub.Title == "" {
 			return Output{}, errors.New("sub-issue: empty title")
+		}
+	}
+	for _, i := range o.Issues {
+		if i.Title == "" {
+			return Output{}, errors.New("issue: empty title")
 		}
 	}
 	if v := o.Review; v != nil {

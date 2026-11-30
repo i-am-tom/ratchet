@@ -14,6 +14,9 @@ func TestLoad(t *testing.T) {
 	t.Setenv("HOME", "/home/test")
 	t.Setenv("GITHUB_TOKEN", "secret")
 	t.Setenv("RATCHET_WEBHOOK_SECRET", "hook")
+	if err := os.Chmod("testdata/scripts/pr-body", 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	cases := map[string]struct {
 		want *Config
@@ -29,6 +32,7 @@ func TestLoad(t *testing.T) {
 			Forward:       true,
 			ForwardUser:   "i-am-tom",
 			WebhookSecret: "hook",
+			PRBody:        "testdata/scripts/pr-body",
 		}},
 		"defaults.yaml": {want: &Config{
 			Repo:          "a/b",
@@ -58,6 +62,8 @@ func TestLoad(t *testing.T) {
 			},
 		}},
 		"bad_task.yaml":             {err: `tasks/fortnight.yaml: every must be day, week or month, not "fortnight"`},
+		"bad_pr_body.yaml":          {err: "pr_body: stat testdata/scripts/missing"},
+		"unexec_pr_body.yaml":       {err: "pr_body: testdata/scripts/unexec is not an executable file"},
 		"missing_forward_user.yaml": {err: "forward: forward_user missing"},
 		"missing_repo.yaml":         {err: "repo: missing"},
 		"bad_repo.yaml":             {err: `repo: "ratchet" is not owner/name`},

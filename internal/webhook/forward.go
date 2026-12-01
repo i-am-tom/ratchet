@@ -58,7 +58,7 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 	if strings.Contains(buf.String(), "Hook already exists") {
 		deleteHooks(ctx, gh, repo, cmd.Env, stderr)
 	}
-	if line := lastLine(buf.String()); line != "" {
+	if line := errorLine(buf.String()); line != "" {
 		return errors.New(line)
 	}
 	if err != nil {
@@ -67,12 +67,22 @@ func run(ctx context.Context, gh, repo, user, url, secret string, stderr io.Writ
 	return errors.New("gh webhook forward exited")
 }
 
-func lastLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
-		s = s[i+1:]
+func errorLine(s string) string {
+	var errLine, last string
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		last = line
+		if rest, ok := strings.CutPrefix(line, "Error:"); ok {
+			errLine = strings.TrimSpace(rest)
+		}
 	}
-	return strings.TrimSpace(s)
+	if errLine != "" {
+		return errLine
+	}
+	return last
 }
 
 func deleteHooks(ctx context.Context, gh, repo string, env []string, stderr io.Writer) {

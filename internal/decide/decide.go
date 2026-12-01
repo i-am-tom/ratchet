@@ -25,6 +25,7 @@ const (
 	Merge           Action = "merge"
 	MergeStacked    Action = "merge stacked"
 	UpdateBranch    Action = "update branch"
+	UpdateStack     Action = "update stack"
 	RequestReReview Action = "request re-review"
 	CloseParent     Action = "close parent"
 	CloseRedundant  Action = "close redundant"
@@ -573,6 +574,13 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		case b >= 0:
 			return skip("waiting for #N to merge", s.PRs[b].Number)
 		case p.Behind:
+			if k := s.above(p); k >= 0 {
+				d := Decision{Action: UpdateStack, Adopt: []string{p.Head}}
+				for n := 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
+					d.Adopt = append(d.Adopt, s.PRs[k].Head)
+				}
+				return d
+			}
 			return Decision{Action: UpdateBranch}
 		case s.above(p) >= 0:
 			return Decision{Action: MergeStacked}
@@ -695,7 +703,7 @@ func (s Snapshot) oneMergePerBase(ds []Decision) {
 		}
 	}
 	for k, p := range s.PRs {
-		if ds[k].Action == UpdateBranch && merging[p.Base] {
+		if (ds[k].Action == UpdateBranch || ds[k].Action == UpdateStack) && merging[p.Base] {
 			ds[k] = skip("approved, waiting for CI on the new base")
 		}
 	}

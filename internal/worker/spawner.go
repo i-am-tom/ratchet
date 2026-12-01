@@ -185,6 +185,19 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 	return nil
 }
 
+func (s *Spawner) UpdateStack(ctx context.Context, n int, base string, stack []string) error {
+	k := fmt.Sprintf("update-%d", n)
+	dir, conflicts, err := s.worktrees.Create(ctx, k, Spec{Head: stack[0], Base: base, Stack: stack})
+	switch {
+	case err != nil:
+	case len(conflicts) > 0:
+		err = fmt.Errorf("rebase conflicts in %s", strings.Join(conflicts, ", "))
+	default:
+		err = s.worktrees.gh(ctx, dir, "stack", "push")
+	}
+	return errors.Join(err, s.worktrees.Remove(ctx, k))
+}
+
 func (s *Spawner) startStack(ctx context.Context, k string, d decide.Decision, p Prompted) error {
 	dir, _, err := s.worktrees.Create(ctx, k, Spec{})
 	if err != nil {

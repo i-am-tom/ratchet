@@ -34,6 +34,7 @@ type Adapter interface {
 type Spawner interface {
 	Running() decide.Running
 	Spawn(ctx context.Context, d decide.Decision) error
+	UpdateStack(ctx context.Context, n int, base string, stack []string) error
 	Reported(kind string, n int, comment int64)
 }
 
@@ -105,6 +106,8 @@ func act(ctx context.Context, a Adapter, s Spawner, snap decide.Snapshot, d deci
 		return a.MergeStacked(ctx, d.Number, p.SHA)
 	case decide.UpdateBranch:
 		return a.UpdateBranch(ctx, d.Number, find(snap, d.Number).SHA)
+	case decide.UpdateStack:
+		return s.UpdateStack(ctx, d.Number, find(snap, d.Number).Base, d.Adopt)
 	case decide.RequestReReview:
 		p := find(snap, d.Number)
 		v := snap.LatestReview(p)

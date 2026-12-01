@@ -1,0 +1,23 @@
+# An approved behind PR at the bottom of a stack rebases the stack instead of calling update-branch
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    behind: true
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: ratchet-bot
+    base: a
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED

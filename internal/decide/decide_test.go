@@ -61,6 +61,18 @@ func TestPRWorkerStacked(t *testing.T) {
 	}
 }
 
+func TestBehindStackedPRAdoptsWholeStack(t *testing.T) {
+	s := Snapshot{Trusted: []string{"owner"}, PRs: []PR{
+		{Number: 10, Author: "owner", Head: "a", Base: "main", CI: "success", Mergeable: "yes", Behind: true, Reviews: []Review{{Author: "owner", State: "APPROVED"}}},
+		{Number: 11, Author: "owner", Head: "b", Base: "a"},
+		{Number: 12, Author: "owner", Head: "c", Base: "b"},
+	}}
+	d := Decide(s, Running{})[0]
+	if d.Action != UpdateStack || !reflect.DeepEqual(d.Adopt, []string{"a", "b", "c"}) {
+		t.Errorf("decision = %+v", d)
+	}
+}
+
 func TestReportFailedCarriesSession(t *testing.T) {
 	s := Snapshot{Trusted: []string{"owner"}, Issues: []Issue{{Number: 1, Author: "owner", Ready: true}}}
 	for output, want := range map[string]string{

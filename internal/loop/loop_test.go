@@ -91,6 +91,10 @@ func (f *fake) Spawn(_ context.Context, d decide.Decision) error {
 	return f.record(fmt.Sprintf("%s #%d", d.Action, d.Number))
 }
 
+func (f *fake) UpdateStack(_ context.Context, n int, base string, stack []string) error {
+	return f.record(fmt.Sprintf("update stack #%d %s %s", n, base, strings.Join(stack, " ")))
+}
+
 var snap = decide.Snapshot{Trusted: []string{"owner"}, PRs: []decide.PR{
 	{Number: 7, SHA: "aaa", Title: "Add widgets"},
 	{Number: 8, SHA: "bbb", Title: "Fix gadgets"},
@@ -172,6 +176,19 @@ issue   #17       -             -                 create sub-issues: One, Two   
 `
 	if out.String() != table {
 		t.Errorf("table:\n%s\nwant:\n%s", out.String(), table)
+	}
+}
+
+func TestPerformUpdatesStack(t *testing.T) {
+	f := &fake{}
+	ds := []decide.Decision{{Kind: "pr", Number: 7, Action: "update stack", Adopt: []string{"a", "b"}}}
+	s := decide.Snapshot{PRs: []decide.PR{{Number: 7, Base: "main", Head: "a"}}}
+	var out bytes.Buffer
+	if err := perform(context.Background(), f, f, s, ds, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"update stack #7 main a b"}; !slices.Equal(f.calls, want) {
+		t.Errorf("calls = %q, want %q", f.calls, want)
 	}
 }
 

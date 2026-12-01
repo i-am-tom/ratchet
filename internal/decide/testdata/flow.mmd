@@ -154,76 +154,86 @@ flowchart TD
     pr9 -->|yes| pr8
     pr9 -->|no| pr7
     pr10("Decision{Action: UpdateBranch}")
-    pr11{"p.Behind"}
-    pr11 -->|yes| pr10
-    pr11 -->|no| pr9
-    pr12("skip(#quot;waiting for #N to merge#quot;, s.PRs[b].Number)")
-    pr13{"b #gt;= 0"}
-    pr13 -->|yes| pr12
-    pr13 -->|no| pr11
-    pr14("skip(#quot;approved, waiting for mergeability#quot;)")
-    pr15{"p.Mergeable != #quot;yes#quot;"}
-    pr15 -->|yes| pr14
-    pr15 -->|no| pr13
-    pr16("skip(#quot;approved, waiting for CI#quot;)")
-    pr17{"p.CI != #quot;success#quot;"}
-    pr17 -->|yes| pr16
-    pr17 -->|no| pr15
-    pr18["b := s.below(p)"]
-    pr18 --> pr17
-    pr19{"s.approved(p)"}
-    pr19 -->|yes| pr18
-    pr19 -->|no| pr6
-    pr20("skip(#quot;base branch is red#quot;)")
-    pr21{"s.baseRed(p)"}
-    pr21 -->|yes| pr20
-    pr21 -->|no| pr19
-    pr22("Decision{Action: RequestReReview}")
-    pr23{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
-    pr23 -->|yes| pr22
-    pr23 -->|no| pr21
-    pr24["v := s.LatestReview(p)"]
-    pr24 --> pr23
-    pr25("d")
-    pr26["for k, n := s.above(p), 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Covers = append(d.Covers, s.PRs[k].Number) }"]
-    pr26 --> pr25
-    pr27{"p.Mergeable == #quot;no#quot;"}
-    pr27 -->|yes| pr26
-    pr27 -->|no| pr25
-    pr28["d := s.spawnPR(p, strings.Join(why, #quot;, #quot;))"]
-    pr28 --> pr27
-    pr29{"len(why) #gt; 0"}
-    pr29 -->|yes| pr28
-    pr29 -->|no| pr24
-    pr30["why := s.outstanding(p)"]
-    pr30 --> pr29
-    pr31("skip(#quot;closed by #N (open)#quot;, p.ClosedBy[0])")
-    pr32("Decision{Action: CloseRedundant, Detail: fmt.Sprintf(#quot;#%d#quot;, n)}")
-    pr33{"ok"}
-    pr33 -->|yes| pr32
-    pr33 -->|no| pr31
-    pr34["n, ok := s.resolved(p.ClosedBy)"]
-    pr34 --> pr33
-    pr35{"len(p.ClosedBy) #gt; 0"}
-    pr35 -->|yes| pr34
-    pr35 -->|no| pr30
-    pr36("Decision{Action: Retarget, Detail: s.mergedBase(p)}")
-    pr37{"s.mergedBase(p) != #quot;#quot;"}
-    pr37 -->|yes| pr36
-    pr37 -->|no| pr35
-    pr38("skip(#quot;worker running#quot;)")
-    pr39{"slices.Contains(r.PRs, p.Number)"}
-    pr39 -->|yes| pr38
-    pr39 -->|no| pr37
-    pr40("skip(#quot;stack worker running on #N#quot;, n)")
-    pr41{"n != 0"}
-    pr41 -->|yes| pr40
-    pr41 -->|no| pr39
-    pr42("skip(#quot;untrusted author#quot;)")
-    pr43{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
-    pr43 -->|yes| pr42
-    pr43 -->|no| pr41
-    pr44["n := s.stackOf(r, p.Number)"]
-    pr44 --> pr43
-    pr_start --> pr44
+    pr11("d")
+    pr12["for n := 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Adopt = append(d.Adopt, s.PRs[k].Head) }"]
+    pr12 --> pr11
+    pr13["d := Decision{Action: UpdateStack, Adopt: []string{p.Head}}"]
+    pr13 --> pr12
+    pr14{"k #gt;= 0"}
+    pr14 -->|yes| pr13
+    pr14 -->|no| pr10
+    pr15["k := s.above(p)"]
+    pr15 --> pr14
+    pr16{"p.Behind"}
+    pr16 -->|yes| pr15
+    pr16 -->|no| pr9
+    pr17("skip(#quot;waiting for #N to merge#quot;, s.PRs[b].Number)")
+    pr18{"b #gt;= 0"}
+    pr18 -->|yes| pr17
+    pr18 -->|no| pr16
+    pr19("skip(#quot;approved, waiting for mergeability#quot;)")
+    pr20{"p.Mergeable != #quot;yes#quot;"}
+    pr20 -->|yes| pr19
+    pr20 -->|no| pr18
+    pr21("skip(#quot;approved, waiting for CI#quot;)")
+    pr22{"p.CI != #quot;success#quot;"}
+    pr22 -->|yes| pr21
+    pr22 -->|no| pr20
+    pr23["b := s.below(p)"]
+    pr23 --> pr22
+    pr24{"s.approved(p)"}
+    pr24 -->|yes| pr23
+    pr24 -->|no| pr6
+    pr25("skip(#quot;base branch is red#quot;)")
+    pr26{"s.baseRed(p)"}
+    pr26 -->|yes| pr25
+    pr26 -->|no| pr24
+    pr27("Decision{Action: RequestReReview}")
+    pr28{"v.State == #quot;APPROVED#quot; #amp;#amp; v.DiffChanged"}
+    pr28 -->|yes| pr27
+    pr28 -->|no| pr26
+    pr29["v := s.LatestReview(p)"]
+    pr29 --> pr28
+    pr30("d")
+    pr31["for k, n := s.above(p), 0; k #gt;= 0 #amp;#amp; n #lt; len(s.PRs); k, n = s.above(s.PRs[k]), n+1 { d.Covers = append(d.Covers, s.PRs[k].Number) }"]
+    pr31 --> pr30
+    pr32{"p.Mergeable == #quot;no#quot;"}
+    pr32 -->|yes| pr31
+    pr32 -->|no| pr30
+    pr33["d := s.spawnPR(p, strings.Join(why, #quot;, #quot;))"]
+    pr33 --> pr32
+    pr34{"len(why) #gt; 0"}
+    pr34 -->|yes| pr33
+    pr34 -->|no| pr29
+    pr35["why := s.outstanding(p)"]
+    pr35 --> pr34
+    pr36("skip(#quot;closed by #N (open)#quot;, p.ClosedBy[0])")
+    pr37("Decision{Action: CloseRedundant, Detail: fmt.Sprintf(#quot;#%d#quot;, n)}")
+    pr38{"ok"}
+    pr38 -->|yes| pr37
+    pr38 -->|no| pr36
+    pr39["n, ok := s.resolved(p.ClosedBy)"]
+    pr39 --> pr38
+    pr40{"len(p.ClosedBy) #gt; 0"}
+    pr40 -->|yes| pr39
+    pr40 -->|no| pr35
+    pr41("Decision{Action: Retarget, Detail: s.mergedBase(p)}")
+    pr42{"s.mergedBase(p) != #quot;#quot;"}
+    pr42 -->|yes| pr41
+    pr42 -->|no| pr40
+    pr43("skip(#quot;worker running#quot;)")
+    pr44{"slices.Contains(r.PRs, p.Number)"}
+    pr44 -->|yes| pr43
+    pr44 -->|no| pr42
+    pr45("skip(#quot;stack worker running on #N#quot;, n)")
+    pr46{"n != 0"}
+    pr46 -->|yes| pr45
+    pr46 -->|no| pr44
+    pr47("skip(#quot;untrusted author#quot;)")
+    pr48{"!s.trusted(p.Author) #amp;#amp; p.Author != s.Bot"}
+    pr48 -->|yes| pr47
+    pr48 -->|no| pr46
+    pr49["n := s.stackOf(r, p.Number)"]
+    pr49 --> pr48
+    pr_start --> pr49
   end

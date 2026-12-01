@@ -901,6 +901,29 @@ func TestStackStopsAfterFailedLayer(t *testing.T) {
 	}
 }
 
+func TestUpdateStackRebasesAndPushes(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+	run(t, up, "git", "checkout", "-q", "-b", "feat2", "feat")
+	commit(t, up, "feat2")
+	run(t, up, "git", "push", "-q", "origin", "feat2")
+	s := New(w, nil, 2, prompt, &poster{})
+	if err := s.UpdateStack(context.Background(), 12, "main", []string{"feat", "feat2"}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"stack init --adopt feat feat2", "stack rebase", "stack push"}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
+	}
+	if exists(filepath.Join(w.Checkout, ".ratchet", "worktrees", "update-12")) {
+		t.Error("worktree not removed")
+	}
+}
+
 func TestStackedPRWorkerPushesViaGhStack(t *testing.T) {
 	ghLog := fakeGH(t)
 	w, _ := setup(t)

@@ -902,15 +902,37 @@ func TestStackStopsAfterFailedLayer(t *testing.T) {
 }
 
 func TestUpdateStackRebasesAndPushes(t *testing.T) {
-	ghLog := fakeGH(t)
-	w, _ := setup(t)
+	w, head := setup(t)
 	up := upstreamOf(w)
-	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
 	commit(t, up, "feat")
 	run(t, up, "git", "push", "-q", "origin", "feat")
 	run(t, up, "git", "checkout", "-q", "-b", "feat2", "feat")
 	commit(t, up, "feat2")
 	run(t, up, "git", "push", "-q", "origin", "feat2")
+
+	dir := t.TempDir()
+	ghLog := filepath.Join(dir, "gh.log")
+	base := filepath.Join(dir, "base")
+	gh := `#!/bin/sh
+echo "$@" >> ` + ghLog + `
+if [ "$1" = stack ] && [ "$2" = rebase ]; then
+	[ -f ` + base + ` ] || git rev-parse feat > ` + base + `
+	git merge-base --is-ancestor main feat ||
+		git -c user.name=t -c user.email=t@t rebase main feat >/dev/null 2>&1 || exit 1
+	git merge-base --is-ancestor feat feat2 ||
+		git -c user.name=t -c user.email=t@t rebase --onto feat "$(cat ` + base + `)" feat2 >/dev/null 2>&1 || exit 1
+fi
+if [ "$1" = stack ] && [ "$2" = push ]; then
+	git push --quiet --force origin feat feat2 || exit 1
+fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
 	s := New(w, nil, 2, prompt, &poster{})
 	if err := s.UpdateStack(context.Background(), 12, "main", []string{"feat", "feat2"}); err != nil {
 		t.Fatal(err)
@@ -919,8 +941,30 @@ func TestUpdateStackRebasesAndPushes(t *testing.T) {
 	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
 		t.Errorf("gh calls = %v, want %v", got, want)
 	}
+	run(t, w.Checkout, "git", "fetch", "-q", "origin", "feat", "feat2")
+	if got := run(t, w.Checkout, "git", "rev-parse", "origin/feat~1"); got != head {
+		t.Errorf("origin/feat~1 = %s, want %s (stack not rebased onto fresh origin/main)", got, head)
+	}
 	if exists(filepath.Join(w.Checkout, ".ratchet", "worktrees", "update-12")) {
 		t.Error("worktree not removed")
+	}
+}
+
+func TestUpdateStackFailsWhenRebaseChangesNothing(t *testing.T) {
+	ghLog := fakeGH(t)
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+	s := New(w, nil, 2, prompt, &poster{})
+	err := s.UpdateStack(context.Background(), 12, "main", []string{"feat"})
+	if err == nil || !strings.Contains(err.Error(), "unchanged") {
+		t.Fatalf("err = %v, want unchanged", err)
+	}
+	want := []string{"stack init --adopt feat", "stack rebase"}
+	if got := ghCalls(t, ghLog); !reflect.DeepEqual(got, want) {
+		t.Errorf("gh calls = %v, want %v", got, want)
 	}
 }
 
@@ -987,10 +1031,13 @@ func TestStackedPRWorkerResolvesLayersAbove(t *testing.T) {
 echo "$@" >> ` + ghLog + `
 if [ "$1" = "stack" ] && [ "$2" = "rebase" ]; then
 	[ -f ` + base + ` ] || git rev-parse feat > ` + base + `
-	git merge-base --is-ancestor origin/main feat ||
-		git -c user.name=t -c user.email=t@t rebase origin/main feat >/dev/null 2>&1 || exit 1
+	git merge-base --is-ancestor main feat ||
+		git -c user.name=t -c user.email=t@t rebase main feat >/dev/null 2>&1 || exit 1
 	git merge-base --is-ancestor feat feat2 ||
 		git -c user.name=t -c user.email=t@t rebase --onto feat "$(cat ` + base + `)" feat2 >/dev/null 2>&1 || exit 1
+fi
+if [ "$1" = "stack" ] && [ "$2" = "push" ]; then
+	git push --quiet --force origin feat feat2 || exit 1
 fi
 exit 0
 `
@@ -1034,13 +1081,14 @@ printf "resolved %s\n" $n > file.txt`
 	if got := string(data); got != "work: file.txt\n----\nrebase feat2: file.txt\n----\nrebase feat2: file.txt\n----\n" {
 		t.Errorf("prompts:\n%s", got)
 	}
-	if got, main := run(t, w.Checkout, "git", "rev-parse", "feat~1"), run(t, w.Checkout, "git", "rev-parse", "origin/main"); got != main {
-		t.Errorf("feat~1 = %s, want %s (feat not rebased onto main)", got, main)
+	run(t, w.Checkout, "git", "fetch", "-q", "origin", "feat", "feat2")
+	if got, main := run(t, w.Checkout, "git", "rev-parse", "origin/feat~1"), run(t, w.Checkout, "git", "rev-parse", "origin/main"); got != main {
+		t.Errorf("origin/feat~1 = %s, want %s (feat not rebased onto main)", got, main)
 	}
-	if got, feat := run(t, w.Checkout, "git", "rev-parse", "feat2~2"), run(t, w.Checkout, "git", "rev-parse", "feat"); got != feat {
-		t.Errorf("feat2~2 = %s, want %s (feat2 not rebased onto new feat)", got, feat)
+	if got, feat := run(t, w.Checkout, "git", "rev-parse", "origin/feat2~2"), run(t, w.Checkout, "git", "rev-parse", "origin/feat"); got != feat {
+		t.Errorf("origin/feat2~2 = %s, want %s (feat2 not rebased onto new feat)", got, feat)
 	}
-	if got := run(t, w.Checkout, "git", "show", "feat2:file.txt"); got != "resolved 3" {
+	if got := run(t, w.Checkout, "git", "show", "origin/feat2:file.txt"); got != "resolved 3" {
 		t.Errorf("feat2 file.txt = %q", got)
 	}
 }

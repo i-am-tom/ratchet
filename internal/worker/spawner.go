@@ -188,12 +188,19 @@ func (s *Spawner) start(ctx context.Context, k string, d decide.Decision, prompt
 func (s *Spawner) UpdateStack(ctx context.Context, n int, base string, stack []string) error {
 	k := fmt.Sprintf("update-%d", n)
 	dir, conflicts, err := s.worktrees.Create(ctx, k, Spec{Head: stack[0], Base: base, Stack: stack})
+	var heads []string
 	switch {
 	case err != nil:
 	case len(conflicts) > 0:
 		err = fmt.Errorf("rebase conflicts in %s", strings.Join(conflicts, ", "))
 	default:
-		err = s.worktrees.gh(ctx, dir, "stack", "push")
+		switch heads, err = gitLines(ctx, dir, "rev-parse", stack[0], "origin/"+stack[0]); {
+		case err != nil:
+		case heads[0] == heads[1]:
+			err = fmt.Errorf("nothing to push: %s unchanged by rebase onto %s", stack[0], base)
+		default:
+			err = s.worktrees.gh(ctx, dir, "stack", "push")
+		}
 	}
 	return errors.Join(err, s.worktrees.Remove(ctx, k))
 }

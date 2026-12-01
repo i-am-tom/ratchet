@@ -13,6 +13,19 @@ import (
 	"time"
 )
 
+func TestErrorLine(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", ""},
+		{"one\ntwo\n", "two"},
+		{"Error: boom\nUsage:\n  -U, --url string  Address\n", "boom"},
+		{"noise\nError: first\nError: second\ntrailing usage\n", "second"},
+	} {
+		if got := errorLine(tc.in); got != tc.want {
+			t.Errorf("errorLine(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestRunFailsWithLastStderrLine(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ambient")
 	t.Setenv("GH_TOKEN", "ambient")
@@ -170,7 +183,7 @@ func TestRunDeletesLeftoverHook(t *testing.T) {
 	if err == nil {
 		t.Fatal("run succeeded, want an error")
 	}
-	if want := "Hook already exists on this repository"; err.Error() != want {
+	if want := "error creating webhook: HTTP 422: Validation Failed"; err.Error() != want {
 		t.Errorf("err = %q, want %q", err, want)
 	}
 

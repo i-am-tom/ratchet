@@ -1,7 +1,6 @@
 package worker
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,7 +48,6 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 	if err := git(ctx, w.Checkout, append([]string{"fetch", "origin"}, refs...)...); err != nil {
 		return "", nil, err
 	}
-	_ = git(ctx, w.Checkout, "fetch", ".", "refs/remotes/origin/"+w.Branch+":refs/heads/"+w.Branch)
 	path := filepath.Join(w.dir(), key)
 	switch {
 	case spec.Branch != "":
@@ -65,38 +63,81 @@ func (w Worktrees) Create(ctx context.Context, key string, spec Spec) (string, [
 		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Branch, path, "origin/"+w.Branch); err != nil {
 			return "", nil, err
 		}
+	case spec.Head != "" && len(spec.Stack) > 0:
+		if err := w.clone(ctx, path); err != nil {
+			return "", nil, err
+		}
+		if err := git(ctx, path, "checkout", "-B", spec.Head, "origin/"+spec.Head); err != nil {
+			return "", nil, err
+		}
+		for _, b := range spec.Stack {
+			if b != spec.Head {
+				if err := git(ctx, path, "branch", "-f", b, "origin/"+b); err != nil {
+					return "", nil, err
+				}
+			}
+		}
+		if err := w.gh(ctx, path, append([]string{"stack", "init", "--adopt"}, spec.Stack...)...); err != nil {
+			return "", nil, err
+		}
+		if err := git(ctx, path, "checkout", spec.Head); err != nil {
+			return "", nil, err
+		}
+		if err := w.gh(ctx, path, "stack", "rebase"); err != nil {
+			return conflicted(ctx, path, err)
+		}
+		return path, nil, nil
 	case spec.Head != "":
 		if err := git(ctx, w.Checkout, "worktree", "add", "-B", spec.Head, path, "origin/"+spec.Head); err != nil {
 			return "", nil, err
 		}
-		if len(spec.Stack) > 0 {
-			for _, b := range spec.Stack {
-				if b != spec.Head {
-					if err := git(ctx, w.Checkout, "branch", "-f", b, "origin/"+b); err != nil {
-						return "", nil, err
-					}
-				}
-			}
-			if err := w.gh(ctx, path, append([]string{"stack", "init", "--adopt"}, spec.Stack...)...); err != nil {
-				return "", nil, err
-			}
-			if err := git(ctx, path, "checkout", spec.Head); err != nil {
-				return "", nil, err
-			}
-			if err := w.gh(ctx, path, "stack", "rebase"); err != nil {
-				return conflicted(ctx, path, err)
-			}
-			return path, nil, nil
-		}
 		if err := git(ctx, path, "-c", "user.name=ratchet", "-c", "user.email=ratchet@localhost", "rebase", "origin/"+spec.Base); err != nil {
 			return conflicted(ctx, path, err)
 		}
+	case spec.Detach != "":
+		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+spec.Detach); err != nil {
+			return "", nil, err
+		}
 	default:
-		if err := git(ctx, w.Checkout, "worktree", "add", "--detach", path, "origin/"+cmp.Or(spec.Detach, w.Branch)); err != nil {
+		if err := w.clone(ctx, path); err != nil {
 			return "", nil, err
 		}
 	}
 	return path, nil, nil
+}
+
+func (w Worktrees) clone(ctx context.Context, path string) error {
+	src, err := filepath.Abs(w.Checkout)
+	if err != nil {
+		return err
+	}
+	urls, err := gitLines(ctx, w.Checkout, "remote", "get-url", "origin")
+	if err != nil || len(urls) == 0 {
+		return fmt.Errorf("remote get-url origin: %w", err)
+	}
+	if err := git(ctx, w.Checkout, "clone", "--quiet", "--no-checkout", src, path); err != nil {
+		return err
+	}
+	if err := git(ctx, path, "remote", "set-url", "origin", urls[0]); err != nil {
+		return err
+	}
+	if err := git(ctx, path, "fetch", "--quiet", src, "+refs/remotes/origin/*:refs/remotes/origin/*"); err != nil {
+		return err
+	}
+	if err := git(ctx, path, "checkout", "--detach", "origin/"+w.Branch); err != nil {
+		return err
+	}
+	if err := git(ctx, path, "fetch", "--quiet", src, "+refs/heads/*:refs/heads/*"); err != nil {
+		return err
+	}
+	if err := git(ctx, path, "branch", "-f", w.Branch, "origin/"+w.Branch); err != nil {
+		return err
+	}
+	info := filepath.Join(path, ".git", "info")
+	if err := os.MkdirAll(info, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(info, "exclude"), []byte(".ratchet/\n"), 0o644)
 }
 
 func (w Worktrees) Remove(ctx context.Context, key string) error {

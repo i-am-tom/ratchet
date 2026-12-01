@@ -85,7 +85,7 @@ func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	live, _, err := w.Create(ctx, "pr-2", Spec{})
+	live, _, err := w.Create(ctx, "pr-2", Spec{Detach: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,30 +112,67 @@ func TestGCRemovesOnlyOrphansUnderRatchet(t *testing.T) {
 }
 
 func TestCreateExcludesRatchetDir(t *testing.T) {
-	w, _ := setup(t)
-	path, _, err := w.Create(context.Background(), "issue-1", Spec{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(path, ".ratchet"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(path, ".ratchet", "out.json"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := run(t, path, "git", "status", "--porcelain"); got != "" {
-		t.Errorf("status:\n%s", got)
+	for name, spec := range map[string]Spec{
+		"clone":    {},
+		"worktree": {Branch: "claude/issue-1-thing"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			path, _, err := w.Create(context.Background(), "issue-1", spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.MkdirAll(filepath.Join(path, ".ratchet"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(path, ".ratchet", "out.json"), []byte("{}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got := run(t, path, "git", "status", "--porcelain"); got != "" {
+				t.Errorf("status:\n%s", got)
+			}
+		})
 	}
 }
 
-func TestCreateFastForwardsDefaultBranch(t *testing.T) {
+func TestCreateStackRebasesOntoFreshDefault(t *testing.T) {
 	w, head := setup(t)
-	run(t, w.Checkout, "git", "checkout", "-q", "--detach")
-	if _, _, err := w.Create(context.Background(), "issue-1", Spec{}); err != nil {
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main~1")
+	commit(t, up, "feat")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	dir := t.TempDir()
+	gh := `#!/bin/sh
+if [ "$1" = stack ] && [ "$2" = rebase ]; then
+	git merge-base --is-ancestor main feat ||
+		git -c user.name=t -c user.email=t@t rebase main feat >/dev/null 2>&1 || exit 1
+fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(gh), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got := run(t, w.Checkout, "git", "rev-parse", "main"); got != head {
-		t.Errorf("main = %s, want %s", got, head)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	path, conflicts, err := w.Create(context.Background(), "update-1", Spec{Head: "feat", Base: "main", Stack: []string{"feat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conflicts) != 0 {
+		t.Errorf("conflicts = %v", conflicts)
+	}
+	if got := run(t, path, "git", "rev-parse", "main"); got != head {
+		t.Errorf("main in stack dir = %s, want %s (stale local default)", got, head)
+	}
+	if got := run(t, path, "git", "rev-parse", "feat~1"); got != head {
+		t.Errorf("feat~1 = %s, want %s (not rebased onto fresh default)", got, head)
+	}
+	if got, want := run(t, w.Checkout, "git", "rev-parse", "main"), run(t, w.Checkout, "git", "rev-parse", "origin/main~1"); got != want {
+		t.Errorf("checkout main = %s, want %s (checked-out branch moved)", got, want)
+	}
+	if got := run(t, w.Checkout, "git", "status", "--porcelain"); got != "" {
+		t.Errorf("checkout status:\n%s", got)
 	}
 }
 

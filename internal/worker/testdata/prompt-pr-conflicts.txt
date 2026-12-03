@@ -4,10 +4,10 @@ PR: #12
 Outstanding: conflicts
 Last comment seen: 2026-11-02 10:00. Address comments up to and including it; newer ones are for the next iteration.
 
-1. The PR, its diff, its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
+1. The PR, its diff, the latest review requesting changes (if any), its unresolved review threads, the conversations of the issues it closes (up to the last comment seen) and the logs of any failing checks on the latest head are included below.
 2. The PR's head branch is checked out in your worktree, rebased onto main. The rebase stopped on conflicts in a.go, b.go: edit those files to remove the markers before anything else; Ratchet continues the rebase when you exit. Don't commit or push: when you exit, Ratchet commits your changes and pushes the branch. Write a brief description to the description field of .ratchet/out.json; if the repository configures a PR description script, Ratchet passes it to the script as $RATCHET_PR_DESCRIPTION; otherwise it replaces the PR's description, so describe the whole PR (a few sentences at most), not only your latest change, or leave it empty to keep the current description.
 3. Root-cause and fix failing CI. Never skip, disable or delete a test to get green. Don't fix failures that also happen on main without this PR's changes: those aren't this PR's to fix, so leave them and report them in a comment on the PR through .ratchet/out.json instead.
-4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads your changes address.
+4. For each unanswered review thread: make the requested change, or reply explaining why not. Reply through .ratchet/out.json using the thread ID from your context, marking resolve for threads your changes address. If a review requesting changes is included, address the feedback in its body too.
 5. Exit.
 
 Throughout:
@@ -38,6 +38,11 @@ Closed by #9
 
 Comment 1004 by owner at 2026-11-02 10:00:
 Fix this.
+
+#### Changes requested by intern-beef
+Verdict: REQUEST_CHANGES
+
+Split this function.
 
 #### Unresolved thread RT_kwDOabc123 on a.go line 3
 

@@ -66,6 +66,7 @@ func TestPRContext(t *testing.T) {
 		Comments: []worker.Comment{
 			{ID: 1004, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
 		},
+		Review: worker.ReviewContext{Author: "intern-beef", Body: "Verdict: REQUEST_CHANGES\n\nSplit this function."},
 		Threads: []worker.ThreadContext{{
 			ID:   "RT_open",
 			Path: "a.go",

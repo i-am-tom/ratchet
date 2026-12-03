@@ -22,6 +22,12 @@ type IssueContext struct {
 	SubIssues []IssueContext
 }
 
+type ReviewContext struct {
+	Author    string
+	Body      string
+	Untrusted bool
+}
+
 type ThreadContext struct {
 	ID       string
 	Path     string
@@ -45,6 +51,7 @@ type PRContext struct {
 	Head     string
 	Diff     string
 	Comments []Comment
+	Review   ReviewContext
 	Threads  []ThreadContext
 	Closes   []IssueContext
 	Failures []CheckFailure

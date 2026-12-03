@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/i-am-tom/ratchet/internal/worker"
@@ -90,14 +91,21 @@ func (c *Client) PRContext(ctx context.Context, n int, last time.Time) (worker.P
 	var q struct {
 		Repository struct {
 			PullRequest struct {
-				Number        int
-				Title         string
-				Author        actor
-				Body          string
-				BaseRefName   string
-				HeadRefName   string
-				HeadRefOid    string
-				Comments      struct{ Nodes []comment } `graphql:"comments(last: 100)"`
+				Number      int
+				Title       string
+				Author      actor
+				Body        string
+				BaseRefName string
+				HeadRefName string
+				HeadRefOid  string
+				Comments    struct{ Nodes []comment } `graphql:"comments(last: 100)"`
+				Reviews     struct {
+					Nodes []struct {
+						Author actor
+						State  string
+						Body   string
+					}
+				} `graphql:"reviews(last: 100)"`
 				ReviewThreads struct {
 					Nodes []struct {
 						ID         string
@@ -139,6 +147,14 @@ func (c *Client) PRContext(ctx context.Context, n int, last time.Time) (worker.P
 	var err error
 	if pc.Comments, err = c.contextComments(p.Comments.Nodes, last); err != nil {
 		return worker.PRContext{}, err
+	}
+	for _, v := range p.Reviews.Nodes {
+		switch {
+		case v.State == "CHANGES_REQUESTED", v.State == "COMMENTED" && strings.HasPrefix(v.Body, "Verdict: REQUEST_CHANGES"):
+			pc.Review = worker.ReviewContext{Author: v.Author.Login, Body: v.Body, Untrusted: !c.trusted(v.Author.Login)}
+		case v.State == "APPROVED":
+			pc.Review = worker.ReviewContext{}
+		}
 	}
 	for _, t := range p.ReviewThreads.Nodes {
 		if t.IsResolved {

@@ -127,6 +127,7 @@ type Review struct {
 	Commit      string    `yaml:"commit"`
 	Author      string    `yaml:"author"`
 	State       string    `yaml:"state"`
+	Body        string    `yaml:"body"`
 	At          time.Time `yaml:"at"`
 	DiffChanged bool      `yaml:"diff_changed"`
 }
@@ -614,8 +615,11 @@ func (s Snapshot) merge(p PR) Decision {
 }
 
 // changesRequestedByBot reports whether the bot's latest review on the current
-// head requested changes. Once the bot has requested changes on two distinct
-// commits of the same PR, it reports false so the owner breaks the tie instead
+// head requested changes, either natively or as the COMMENTED fallback GitHub
+// forces on the bot's own PRs, whose body opens with "Verdict:
+// REQUEST_CHANGES". It reports false once a worker has already run for that
+// review (a seen marker postdates it), or once the bot has requested changes
+// on two distinct commits of the same PR, so the owner breaks the tie instead
 // of the PR and review workers ping-ponging indefinitely.
 func (s Snapshot) changesRequestedByBot(p PR) bool {
 	var latest Review
@@ -624,14 +628,19 @@ func (s Snapshot) changesRequestedByBot(p PR) bool {
 		if v.Author != s.Bot {
 			continue
 		}
-		if v.State == "CHANGES_REQUESTED" {
+		if s.requestedChanges(v) {
 			commits[v.Commit] = true
 		}
 		if v.Commit == p.SHA && !v.At.Before(latest.At) {
 			latest = v
 		}
 	}
-	return latest.State == "CHANGES_REQUESTED" && len(commits) < 2
+	return s.requestedChanges(latest) && len(commits) < 2 && !s.seen(p.comments()).After(latest.At)
+}
+
+func (s Snapshot) requestedChanges(v Review) bool {
+	return v.State == "CHANGES_REQUESTED" ||
+		v.Author == s.Bot && v.State == "COMMENTED" && strings.HasPrefix(v.Body, "Verdict: REQUEST_CHANGES")
 }
 
 func (s Snapshot) reviewedByBot(p PR) bool {

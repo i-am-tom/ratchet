@@ -37,6 +37,7 @@ type pr struct {
 			FullDatabaseID string `graphql:"fullDatabaseId"`
 			Author         actor
 			State          string
+			Body           string
 			SubmittedAt    *githubv4.DateTime
 			Commit         *struct{ Oid string }
 		}
@@ -165,7 +166,7 @@ func toPR(p pr) (decide.PR, error) {
 		if err != nil {
 			return decide.PR{}, err
 		}
-		rv := decide.Review{ID: id, Author: r.Author.Login, State: r.State}
+		rv := decide.Review{ID: id, Author: r.Author.Login, State: r.State, Body: r.Body}
 		if r.Commit != nil {
 			rv.Commit = r.Commit.Oid
 		}

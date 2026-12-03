@@ -366,6 +366,9 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 			}
 		}
 	}
+	blocked := slices.ContainsFunc(o.Relationships, func(r OutputRelationship) bool {
+		return r.Type == "blocked-by"
+	})
 	answered := false
 	for _, c := range o.Comments {
 		body := c.Body
@@ -375,6 +378,9 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		}
 		if discussion {
 			body += "\n\n" + decide.DiscussionMarker
+		}
+		if blocked && c.Number == n {
+			body += "\n\n" + decide.BlockedMarker
 		}
 		if _, err := s.poster.Comment(ctx, c.Number, body+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", c.Number, err)
@@ -429,6 +435,9 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		body := summary
 		if discussion {
 			body += "\n\n" + decide.DiscussionMarker
+		}
+		if blocked {
+			body += "\n\n" + decide.BlockedMarker
 		}
 		if _, err := s.poster.Comment(ctx, n, body+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)

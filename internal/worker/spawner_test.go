@@ -402,6 +402,46 @@ func TestSpawnOpensFollowUpIssues(t *testing.T) {
 	}
 }
 
+func TestSpawnMarksFollowUpComment(t *testing.T) {
+	for name, tc := range map[string]struct {
+		action decide.Action
+		out    string
+		want   []string
+	}{
+		"discussion": {
+			decide.SpawnDiscussion,
+			`{"issues":[{"title":"One","body":"A"}],"comments":[{"number":7,"body":"Done."}]}`,
+			[]string{
+				"#7: Done.\n\n" + decide.DiscussionMarker + zeroMarker,
+				"#7: Opened follow-up issues: #101\n\n" + decide.DiscussionMarker + zeroMarker,
+			},
+		},
+		"blocked": {
+			"spawn issue worker",
+			`{"issues":[{"title":"One","body":"A"}],"relationships":[{"type":"blocked-by","number":9}],"comments":[{"number":7,"body":"Blocked."}]}`,
+			[]string{
+				"#7: Blocked.\n\n" + decide.BlockedMarker + zeroMarker,
+				"#7: Opened follow-up issues: #101\n\n" + decide.BlockedMarker + zeroMarker,
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _ := setup(t)
+			p := &poster{}
+			script := `cat > /dev/null; mkdir -p .ratchet; printf '%s' '` + tc.out + `' > .ratchet/out.json`
+			s := New(w, []string{"sh", "-c", script}, 2, prompt, p)
+			if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: tc.action}); err != nil {
+				t.Fatal(err)
+			}
+			wait(t, s)
+			cs, _ := p.posted()
+			if !reflect.DeepEqual(cs, tc.want) {
+				t.Errorf("comments = %v", cs)
+			}
+		})
+	}
+}
+
 func TestSpawnAddsBlockedBy(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}

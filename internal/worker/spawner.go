@@ -492,6 +492,11 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 			for _, m := range p.Numbers[1:] {
 				body += fmt.Sprintf("\n\nCloses #%d", m)
 			}
+			if s.PRBody == "" {
+				for _, m := range p.ClosedBy {
+					body += "\n\n" + decide.ClosedByTrailer(m)
+				}
+			}
 			if err := s.poster.EditPRBody(ctx, n, body); err != nil {
 				fmt.Fprintf(log, "ratchet: edit #%d body: %v\n", n, err)
 			}
@@ -514,7 +519,7 @@ func (s *Spawner) ship(ctx context.Context, dir, logPath string, n int, p Prompt
 
 func (s *Spawner) prBody(ctx context.Context, dir, base string, log io.Writer) string {
 	if s.PRBody == "" {
-		return ""
+		return strings.TrimSpace(description(dir))
 	}
 	cmd := exec.CommandContext(ctx, s.PRBody, base)
 	cmd.Dir = dir

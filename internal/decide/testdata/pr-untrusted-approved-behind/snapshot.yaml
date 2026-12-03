@@ -1,0 +1,14 @@
+# An approved untrusted PR behind its base has its branch updated, which keeps the approval because the diff is unchanged
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: stranger
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    behind: true
+    reviews:
+      - author: owner
+        state: APPROVED

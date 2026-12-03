@@ -534,9 +534,19 @@ func (s Snapshot) find(n int) Issue {
 }
 
 func pr(s Snapshot, r Running, p PR) Decision {
+	if !s.trusted(p.Author) && p.Author != s.Bot {
+		if v := s.LatestReview(p); v.State == "APPROVED" && v.DiffChanged {
+			return Decision{Action: RequestReReview}
+		}
+		switch {
+		case !s.approved(p):
+			return skip("untrusted author")
+		case s.baseRed(p):
+			return skip("base branch is red")
+		}
+		return s.merge(p)
+	}
 	switch n := s.stackOf(r, p.Number); {
-	case !s.trusted(p.Author) && p.Author != s.Bot:
-		return skip("untrusted author")
 	case n != 0:
 		return skip("stack worker running on #N", n)
 	case slices.Contains(r.PRs, p.Number):
@@ -566,26 +576,7 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return skip("base branch is red")
 	}
 	if s.approved(p) {
-		switch b := s.below(p); {
-		case p.CI != "success":
-			return skip("approved, waiting for CI")
-		case p.Mergeable != "yes":
-			return skip("approved, waiting for mergeability")
-		case b >= 0:
-			return skip("waiting for #N to merge", s.PRs[b].Number)
-		case p.Behind:
-			if k := s.above(p); k >= 0 {
-				d := Decision{Action: UpdateStack, Adopt: []string{p.Head}}
-				for n := 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
-					d.Adopt = append(d.Adopt, s.PRs[k].Head)
-				}
-				return d
-			}
-			return Decision{Action: UpdateBranch}
-		case s.above(p) >= 0:
-			return Decision{Action: MergeStacked}
-		}
-		return Decision{Action: Merge}
+		return s.merge(p)
 	}
 	if p.Draft && p.CI == "success" {
 		return Decision{Action: MarkReady}
@@ -597,6 +588,29 @@ func pr(s Snapshot, r Running, p PR) Decision {
 		return s.spawnPR(p, "changes requested")
 	}
 	return skip("awaiting review")
+}
+
+func (s Snapshot) merge(p PR) Decision {
+	switch b := s.below(p); {
+	case p.CI != "success":
+		return skip("approved, waiting for CI")
+	case p.Mergeable != "yes":
+		return skip("approved, waiting for mergeability")
+	case b >= 0:
+		return skip("waiting for #N to merge", s.PRs[b].Number)
+	case p.Behind:
+		if k := s.above(p); k >= 0 {
+			d := Decision{Action: UpdateStack, Adopt: []string{p.Head}}
+			for n := 0; k >= 0 && n < len(s.PRs); k, n = s.above(s.PRs[k]), n+1 {
+				d.Adopt = append(d.Adopt, s.PRs[k].Head)
+			}
+			return d
+		}
+		return Decision{Action: UpdateBranch}
+	case s.above(p) >= 0:
+		return Decision{Action: MergeStacked}
+	}
+	return Decision{Action: Merge}
 }
 
 // changesRequestedByBot reports whether the bot's latest review on the current

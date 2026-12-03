@@ -1,0 +1,53 @@
+# A bot COMMENTED review opening with "Verdict: REQUEST_CHANGES" spawns a PR worker, but not after a worker has run for it, and not when someone else wrote it
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: ratchet-bot
+    base: main
+    head: a
+    sha: a1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: COMMENTED
+        body: "Verdict: REQUEST_CHANGES\n\nNot yet."
+        commit: a1
+        at: 2026-01-01T10:00:00Z
+  - number: 2
+    author: ratchet-bot
+    base: main
+    head: b
+    sha: b1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: ratchet-bot
+        state: COMMENTED
+        body: "Verdict: REQUEST_CHANGES\n\nNot yet."
+        commit: b1
+        at: 2026-01-01T10:00:00Z
+    comments:
+      - id: 20
+        author: ratchet-bot
+        body: "Replied to the review. <!-- ratchet:seen:2026-01-01T10:30:00Z -->"
+        at: 2026-01-01T11:00:00Z
+  - number: 3
+    author: ratchet-bot
+    base: main
+    head: c
+    sha: c1
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: COMMENTED
+        body: "Verdict: REQUEST_CHANGES\n\nNot yet."
+        commit: c1
+        at: 2026-01-01T10:00:00Z
+      - author: ratchet-bot
+        state: COMMENTED
+        body: "Verdict: APPROVE\n\nLooks good."
+        commit: c1
+        at: 2026-01-01T11:00:00Z

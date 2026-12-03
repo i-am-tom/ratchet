@@ -18,6 +18,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{"join": st
 
 type Prompted struct {
 	Numbers     []int
+	ClosedBy    []int
 	Spec        Spec
 	Title       string
 	Adopt       []string
@@ -97,6 +98,7 @@ func Prompt(repo string, f Fetcher) func(context.Context, decide.Decision) (Prom
 			for _, i := range pc.Closes {
 				p.Numbers = append(p.Numbers, i.Number)
 			}
+			p.ClosedBy = decide.ParseClosedBy(pc.Body)
 			p.Spec = Spec{Head: pc.Head, Base: pc.Base, Stack: d.Adopt}
 			p.Rebase = func(branch string, conflicts []string) (string, error) {
 				data.Branch, data.Conflicts = branch, conflicts

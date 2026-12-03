@@ -649,6 +649,21 @@ func TestShipOpensPRWithScriptBody(t *testing.T) {
 	}
 }
 
+func TestShipOpensPRWithDescriptionBody(t *testing.T) {
+	w, _ := setup(t)
+	p := &poster{}
+	worker := `cat > /dev/null; touch new.go; mkdir -p .ratchet; printf '{"description":"Adds the thing."}' > .ratchet/out.json; echo 'Add the thing'`
+	s := New(w, []string{"sh", "-c", worker}, 2, issuePrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "issue", Number: 7, Action: "spawn issue worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"claude/issue-7-thing -> main: Add the thing: Adds the thing.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.opened(), want) {
+		t.Errorf("prs = %v, want %v", p.opened(), want)
+	}
+}
+
 func TestShipOpensPRWhenBodyScriptFails(t *testing.T) {
 	w, _ := setup(t)
 	p := &poster{}
@@ -777,6 +792,34 @@ func TestShipEditsPRBody(t *testing.T) {
 	}
 	wait(t, s)
 	want := []string{"#12: Changes against main in pr-12.\n\nCloses #7"}
+	if !reflect.DeepEqual(p.prBodies(), want) {
+		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
+	}
+}
+
+func TestShipEditsPRBodyWithDescription(t *testing.T) {
+	w, _ := setup(t)
+	up := upstreamOf(w)
+	run(t, up, "git", "checkout", "-q", "-b", "feat", "main")
+	run(t, up, "git", "push", "-q", "origin", "feat")
+
+	prPrompt := func(_ context.Context, d decide.Decision) (Prompted, error) {
+		return Prompted{
+			Numbers:  []int{d.Number, 7},
+			ClosedBy: []int{9},
+			Spec:     Spec{Head: "feat", Base: "main"},
+			Title:    "Fix the thing",
+			Render:   func([]string) (string, error) { return "work", nil },
+		}, nil
+	}
+	p := &poster{}
+	worker := `cat > /dev/null; mkdir -p .ratchet; printf '{"description":"Fixes the thing."}' > .ratchet/out.json`
+	s := New(w, []string{"sh", "-c", worker}, 2, prPrompt, p)
+	if err := s.Spawn(context.Background(), decide.Decision{Kind: "pr", Number: 12, Action: "spawn PR worker"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s)
+	want := []string{"#12: Fixes the thing.\n\nCloses #7\n\nClosed by #9"}
 	if !reflect.DeepEqual(p.prBodies(), want) {
 		t.Errorf("pr edits = %v, want %v", p.prBodies(), want)
 	}

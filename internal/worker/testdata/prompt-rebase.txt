@@ -18,6 +18,8 @@ Head: claude/issue-7-thing, base: main
 
 Closes #7
 
+Closed by #9
+
 Comment 1004 by owner at 2026-11-02 10:00:
 Fix this.
 

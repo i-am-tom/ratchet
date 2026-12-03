@@ -52,7 +52,7 @@ func (fixture) PRContext(_ context.Context, n int, last time.Time) (PRContext, e
 		Number: n,
 		Title:  fmt.Sprintf("Fixture PR %d", n),
 		Author: "intern-beef",
-		Body:   "Closes #7",
+		Body:   "Closes #7\n\nClosed by #9",
 		Base:   "main",
 		Head:   "claude/issue-7-thing",
 		Diff:   "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n+added",
@@ -200,6 +200,9 @@ func TestPromptNumbers(t *testing.T) {
 	p, err = f(context.Background(), decide.Decision{Number: 12, Action: "spawn PR worker"})
 	if err != nil || !reflect.DeepEqual(p.Numbers, []int{12, 7}) {
 		t.Errorf("pr numbers = %v (%v), want [12 7]", p.Numbers, err)
+	}
+	if !reflect.DeepEqual(p.ClosedBy, []int{9}) {
+		t.Errorf("pr closed-by = %v, want [9]", p.ClosedBy)
 	}
 }
 

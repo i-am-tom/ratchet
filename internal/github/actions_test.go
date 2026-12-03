@@ -49,6 +49,15 @@ func TestMerge(t *testing.T) {
 	)
 }
 
+func TestMergeFallsBackToStackedOnStackError(t *testing.T) {
+	bodies := act(t, func(c *Client) error { return c.Merge(context.Background(), 7, "abc") }, "pr_ids.json", "merge_stack_error.json", "mutation.json")
+	expect(t, bodies,
+		lookupPR,
+		[]string{`mergePullRequest(input: $input)`},
+		[]string{`PUT /repos/acme/widgets/pulls/7/merge-async`, `"sha":"abc"`, `"merge_action":"direct_merge"`},
+	)
+}
+
 func TestMergeHeadAlreadyDeleted(t *testing.T) {
 	bodies := act(t, func(c *Client) error { return c.Merge(context.Background(), 7, "abc") }, "pr_ids_no_head.json", "mutation.json")
 	expect(t, bodies, lookupPR, []string{`mergePullRequest(input: $input)`})

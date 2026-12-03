@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"strings"
 
 	"github.com/shurcooL/githubv4"
 )
@@ -47,6 +48,9 @@ func (c *Client) Merge(ctx context.Context, n int, sha string) error {
 	oid, method := githubv4.GitObjectID(sha), githubv4.PullRequestMergeMethodMerge
 	in := githubv4.MergePullRequestInput{PullRequestID: p.ID, ExpectedHeadOid: &oid, MergeMethod: &method}
 	if err := c.gql.Mutate(ctx, &m, in, nil); err != nil {
+		if strings.Contains(err.Error(), "part of a stack") {
+			return c.MergeStacked(ctx, n, sha)
+		}
 		return err
 	}
 	if p.HeadRef == nil {

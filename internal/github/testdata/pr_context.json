@@ -13,6 +13,12 @@
           {"fullDatabaseId": "1004", "author": {"login": "owner"}, "body": "Fix this.", "createdAt": "2026-11-02T10:00:00Z"},
           {"fullDatabaseId": "1011", "author": {"login": "owner"}, "body": "Too new.", "createdAt": "2026-11-03T10:00:00Z"}
         ]},
+        "reviews": {"nodes": [
+          {"author": {"login": "owner"}, "state": "APPROVED", "body": "Ship it."},
+          {"author": {"login": "owner"}, "state": "CHANGES_REQUESTED", "body": ""},
+          {"author": {"login": "intern-beef"}, "state": "COMMENTED", "body": "Verdict: REQUEST_CHANGES\n\nSplit this function."},
+          {"author": {"login": "rando"}, "state": "COMMENTED", "body": "Nice."}
+        ]},
         "reviewThreads": {"nodes": [
           {
             "id": "RT_resolved",

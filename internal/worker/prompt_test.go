@@ -59,6 +59,7 @@ func (fixture) PRContext(_ context.Context, n int, last time.Time) (PRContext, e
 		Comments: []Comment{
 			{ID: 1004, Author: "owner", Body: "Fix this.", At: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
 		},
+		Review: ReviewContext{Author: "intern-beef", Body: "Verdict: REQUEST_CHANGES\n\nSplit this function."},
 		Threads: []ThreadContext{{
 			ID:       "RT_kwDOabc123",
 			Path:     "a.go",

@@ -10,7 +10,10 @@ Author: {{.Author}}
 Head: {{.Head}}, base: {{.Base}}
 
 {{.Body}}
-{{template "comments" .Comments}}{{range .Threads}}
+{{template "comments" .Comments}}{{if .Review.Body}}
+#### Changes requested by {{.Review.Author}}{{if .Review.Untrusted}} (untrusted){{end}}
+{{.Review.Body}}
+{{end}}{{range .Threads}}
 #### Unresolved thread {{.ID}} on {{.Path}} line {{.Line}}
 {{template "comments" .Comments}}{{end}}{{range .Failures}}
 #### Failed check: {{.Name}}

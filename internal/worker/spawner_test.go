@@ -414,6 +414,10 @@ func TestSpawnAddsBlockedBy(t *testing.T) {
 	if got := p.blocked(); !reflect.DeepEqual(got, []string{"#7 blocked by #9", "#7 closed by #11"}) {
 		t.Errorf("blocked = %v", got)
 	}
+	cs, _ := p.posted()
+	if !reflect.DeepEqual(cs, []string{"#7: Blocked.\n\n" + decide.BlockedMarker + zeroMarker}) {
+		t.Errorf("comments = %v", cs)
+	}
 }
 
 func TestSpawnPostsSeenMarker(t *testing.T) {

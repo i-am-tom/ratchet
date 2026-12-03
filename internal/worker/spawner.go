@@ -427,7 +427,14 @@ func (s *Spawner) post(dir string, n int, given []int, discussion, removeReady b
 		followUps = append(followUps, fmt.Sprintf("#%d", num))
 	}
 	if len(followUps) > 0 {
-		if _, err := s.poster.Comment(ctx, n, "Opened follow-up issues: "+strings.Join(followUps, ", ")+marker); err != nil {
+		body := "Opened follow-up issues: " + strings.Join(followUps, ", ")
+		if discussion {
+			body += "\n\n" + decide.DiscussionMarker
+		}
+		if blocked {
+			body += "\n\n" + decide.BlockedMarker
+		}
+		if _, err := s.poster.Comment(ctx, n, body+marker); err != nil {
 			fmt.Fprintf(log, "ratchet: comment on #%d: %v\n", n, err)
 		}
 	}

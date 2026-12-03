@@ -89,6 +89,21 @@
             "reviews": {"nodes": []},
             "comments": {"nodes": []},
             "reviewThreads": {"nodes": []}
+          },
+          {
+            "number": 36,
+            "author": {"login": "intern-beef"},
+            "isDraft": false,
+            "baseRefName": "claude/issue-29-lower",
+            "headRefName": "claude/issue-36-stacked",
+            "headRefOid": "3636363636363636363636363636363636363636",
+            "mergeable": "MERGEABLE",
+            "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]},
+            "reviews": {"nodes": [
+              {"fullDatabaseId": "605", "author": {"login": "owner"}, "state": "APPROVED", "submittedAt": "2026-11-04T13:00:00Z", "commit": {"oid": "3600000000000000000000000000000000000000"}}
+            ]},
+            "comments": {"nodes": []},
+            "reviewThreads": {"nodes": []}
           }
         ]
       }

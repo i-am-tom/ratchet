@@ -190,11 +190,45 @@ func (c *Client) stale(ctx context.Context, p *decide.PR, ps []decide.PR) error 
 			continue
 		}
 		up := above(ps, p.Head)
-		old, err := c.ownDiff(ctx, p.Number, r.Commit, up)
+		heads, hmerged, err := c.history(ctx, p.SHA)
 		if err != nil {
 			return err
 		}
-		head, err := c.ownDiff(ctx, p.Number, p.SHA, up)
+		k, err := c.base(ctx, p.Number, p.SHA, heads, hmerged, up, nil)
+		if err != nil {
+			return err
+		}
+		head, err := c.diff(ctx, heads[k].Oid, p.SHA)
+		if err != nil {
+			return err
+		}
+		patches := make([]string, k)
+		if k == 1 {
+			patches[0] = head
+		}
+		match := func(patch string) (bool, error) {
+			for j := range patches {
+				if patches[j] == "" {
+					var err error
+					if patches[j], err = c.diff(ctx, heads[j+1].Oid, heads[j].Oid); err != nil {
+						return false, err
+					}
+				}
+				if patches[j] == patch {
+					return true, nil
+				}
+			}
+			return false, nil
+		}
+		olds, omerged, err := c.history(ctx, r.Commit)
+		if err != nil {
+			return err
+		}
+		b, err := c.base(ctx, p.Number, r.Commit, olds, omerged, up, match)
+		if err != nil {
+			return err
+		}
+		old, err := c.diff(ctx, olds[b].Oid, r.Commit)
 		if err != nil {
 			return err
 		}
@@ -218,18 +252,20 @@ func above(ps []decide.PR, head string) map[int]bool {
 	return up
 }
 
-func (c *Client) ownDiff(ctx context.Context, n int, oid string, up map[int]bool) (string, error) {
+type histNode struct {
+	Oid                    string
+	AssociatedPullRequests struct {
+		Nodes []struct{ Number int }
+	} `graphql:"associatedPullRequests(first: 10)"`
+}
+
+func (c *Client) history(ctx context.Context, oid string) ([]histNode, map[string]bool, error) {
 	var q struct {
 		Repository struct {
 			Object struct {
 				Commit struct {
 					History struct {
-						Nodes []struct {
-							Oid                    string
-							AssociatedPullRequests struct {
-								Nodes []struct{ Number int }
-							} `graphql:"associatedPullRequests(first: 10)"`
-						}
+						Nodes []histNode
 					} `graphql:"history(first: 100)"`
 				} `graphql:"... on Commit"`
 			} `graphql:"object(oid: $oid)"`
@@ -250,22 +286,35 @@ func (c *Client) ownDiff(ctx context.Context, n int, oid string, up map[int]bool
 		"oid":   githubv4.GitObjectID(oid),
 	}
 	if err := c.gql.Query(ctx, &q, vars); err != nil {
-		return "", err
+		return nil, nil, err
 	}
 	merged := map[string]bool{}
 	for _, node := range q.Repository.DefaultBranchRef.Target.Commit.History.Nodes {
 		merged[node.Oid] = true
 	}
-	for _, node := range q.Repository.Object.Commit.History.Nodes {
+	return q.Repository.Object.Commit.History.Nodes, merged, nil
+}
+
+func (c *Client) base(ctx context.Context, n int, oid string, nodes []histNode, merged map[string]bool, up map[int]bool, ownPatch func(string) (bool, error)) (int, error) {
+	for i, node := range nodes {
 		own := !merged[node.Oid]
 		for _, r := range node.AssociatedPullRequests.Nodes {
 			own = own && (r.Number == n || up[r.Number])
 		}
+		if own && ownPatch != nil && len(node.AssociatedPullRequests.Nodes) == 0 && i+1 < len(nodes) {
+			patch, err := c.diff(ctx, nodes[i+1].Oid, node.Oid)
+			if err != nil {
+				return 0, err
+			}
+			if own, err = ownPatch(patch); err != nil {
+				return 0, err
+			}
+		}
 		if !own {
-			return c.diff(ctx, node.Oid, oid)
+			return i, nil
 		}
 	}
-	return "", fmt.Errorf("no base point for %s within 100 commits of PR #%d", oid, n)
+	return 0, fmt.Errorf("no base point for %s within 100 commits of PR #%d", oid, n)
 }
 
 func ci(state string) string {

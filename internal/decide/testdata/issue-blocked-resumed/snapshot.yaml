@@ -1,0 +1,16 @@
+# An issue whose last comment is a worker's marked blocked notice respawns once no open blockers remain, instead of waiting on an answer
+bot: ratchet-bot
+trusted: [owner]
+issues:
+  - number: 1
+    author: owner
+    ready: true
+    ready_at: 2026-01-01T09:00:00Z
+    comments:
+      - id: 10
+        author: ratchet-bot
+        at: 2026-01-01T10:00:00Z
+        body: |-
+          Blocked on #2; adding a blocked-by link.
+
+          <!-- ratchet:blocked -->

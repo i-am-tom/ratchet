@@ -13,6 +13,7 @@ const (
 	// DiscussionMarker tags discussion-worker comments so unanswered can tell
 	// an answer from an open question after a snapshot rebuild.
 	DiscussionMarker = "<!-- ratchet:discussion -->"
+	BlockedMarker    = "<!-- ratchet:blocked -->"
 )
 
 type Proposed struct {

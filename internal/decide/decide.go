@@ -391,7 +391,7 @@ func (s Snapshot) awaitingSignOff(i Issue) bool {
 
 func (s Snapshot) unanswered(i Issue) bool {
 	c := s.last(i.Comments)
-	if c.Author != s.Bot || !c.At.After(i.ReadyAt) || strings.Contains(c.Body, DiscussionMarker) {
+	if c.Author != s.Bot || !c.At.After(i.ReadyAt) || strings.Contains(c.Body, DiscussionMarker) || strings.Contains(c.Body, BlockedMarker) {
 		return false
 	}
 	_, ok := s.pending(i.Comments, s.seen(i.Comments))

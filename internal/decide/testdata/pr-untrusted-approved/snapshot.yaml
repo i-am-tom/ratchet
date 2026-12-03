@@ -1,0 +1,46 @@
+# An untrusted author's PR merges once a trusted user approves it, re-reviews on a changed diff, waits for CI, and loses the approval to a later trusted comment
+bot: ratchet-bot
+trusted: [owner]
+prs:
+  - number: 1
+    author: stranger
+    base: main
+    head: a
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 2
+    author: stranger
+    base: main
+    head: b
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        diff_changed: true
+  - number: 3
+    author: stranger
+    base: main
+    head: c
+    ci: failure
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+  - number: 4
+    author: stranger
+    base: main
+    head: d
+    ci: success
+    mergeable: yes
+    reviews:
+      - author: owner
+        state: APPROVED
+        at: 2026-01-01T00:00:00Z
+    comments:
+      - author: owner
+        body: wait, one more thing
+        at: 2026-01-02T00:00:00Z
